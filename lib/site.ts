@@ -54,18 +54,15 @@ export const packages: { name: string; minutes: number; hours: string; text: str
   { name: "Double session", minutes: 120, hours: "any open time", text: "Training blocks and mini tournaments.", price: "" },
 ];
 
-/**
- * Gallery photos, in order. TODO: put real photos in public/gallery and list them here without `preview`.
- * While any photo is a preview the page says so. `alt` describes the picture for people who can't see it.
- */
-export const photos: { src: string; caption: string; alt: string; preview?: boolean }[] = [
-  { src: "/gallery/kick-off.jpg", caption: "Kick-off spot", alt: "3D preview: a ball on the centre line in close-up grass", preview: true },
-  { src: "/gallery/name-wall.jpg", caption: "The name wall", alt: "3D preview: Five Finger in lit lime letters along the wall", preview: true },
-  { src: "/gallery/net.jpg", caption: "Back of the net", alt: "3D preview: the ball hitting the net, seen from behind the goal", preview: true },
-  { src: "/gallery/floodlit-hall.jpg", caption: "Floodlit hall", alt: "3D preview: the whole court under the floodlights", preview: true },
-  { src: "/gallery/centre-circle.jpg", caption: "Centre circle", alt: "3D preview: the centre circle from above", preview: true },
-  { src: "/gallery/goal-view.jpg", caption: "From the goal", alt: "3D preview: looking up the court from inside the goal", preview: true },
-  { src: "/gallery/corner-view.jpg", caption: "Corner view", alt: "3D preview: the court from the corner", preview: true },
+/** Gallery photos, in order. Files are in public/gallery. `alt` describes the picture for people who can't see it. */
+export const photos: { src: string; caption: string; alt: string }[] = [
+  { src: "/gallery/full-court.jpg", caption: "Full court", alt: "The whole court under its curved roof, seen from the corner" },
+  { src: "/gallery/ready-to-shoot.jpg", caption: "Ready to shoot", alt: "A ball on the turf in front of the goal" },
+  { src: "/gallery/beside-the-goal.jpg", caption: "Beside the goal", alt: "Looking across the goal mouth from beside the net, with a ball on the line" },
+  { src: "/gallery/goal-end.jpg", caption: "Goal end", alt: "The red and white goal and the penalty area from midfield" },
+  { src: "/gallery/facing-the-goal.jpg", caption: "Facing the goal", alt: "The goal straight on, in a patch of sunlight" },
+  { src: "/gallery/parking.jpg", caption: "Parking", alt: "The parking area beside the court, with a motorbike parked in it" },
+  { src: "/gallery/parking-entrance.jpg", caption: "Way in", alt: "The entrance to the parking area, leading to the side of the court" },
 ];
 
 export type Reason = { name: string; text: string; icon: "clock" | "light" | "roof"; needs?: FeatureId; stop?: StopName };

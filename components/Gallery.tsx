@@ -105,7 +105,6 @@ export function Gallery() {
           </h1>
           <p className="small">
             <span role="status">{photo.caption}, {index + 1} of {count}.</span>
-            {photos.some(({ preview }) => preview) && " 3D previews for now."}
           </p>
         </div>
         <div className="gallery-controls">
