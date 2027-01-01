@@ -6,7 +6,7 @@ import { createGoal } from "./goal";
 import { LIME, createDust, createGlowTexture, createGrass, createHall, createPitch, createReflections } from "./hall";
 import { ZoneGrid, type Zone } from "./zones";
 
-export type View = "home" | "facilities" | "pricing" | "book" | "gallery";
+export type View = "home" | "facilities" | "pricing" | "book" | "gallery" | "why";
 
 export type Court = {
   /** Flies the camera to another stop. */
@@ -47,6 +47,7 @@ const LIGHTS: Record<View, THREE.Vector3[]> = {
   pricing: hang([0, 0], [13, -5], [13, 5]),
   book: hang([0, 0], [13, 0], [-13, 0]),
   gallery: hang([0, 0], [13, -5], [-10, 4]),
+  why: hang([0, 5], [13, 6], [-13, 6]),
 };
 
 /** Where the ball lies at each stop: on the centre spot, or six metres out for the shot. */
@@ -79,6 +80,10 @@ const SHOTS: Record<View, { wide: Shot; phone: Shot }> = {
   gallery: {
     wide: shot([-17, 2.2, 8.4], [10, 1.8, -5], 50, 0, 0, 0.3, LIGHTS.gallery),
     phone: shot([-17, 2.2, 8.4], [10, 1.8, -5], 70, 0, 0, 0.3, LIGHTS.gallery),
+  },
+  why: {
+    wide: shot([0, 3.4, -15.5], [0, 2.3, 14], 52, 0, 0.2, 0.3, LIGHTS.why),
+    phone: shot([10.45, 3.2, -8], [10.45, 2.3, 14], 66, 0, 0.29, 0.2, LIGHTS.why),
   },
 };
 /** Wide screens: pixels kept clear for the panel (gutter, panel and gap in globals.css) and at the right edge. */
@@ -132,7 +137,7 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
   const building = createBuilding(features);
   const farGoal = createGoal(1);
   const zones = new ZoneGrid(hours);
-  scene.add(createPitch(), grass, farGoal.group, createGoal(-1).group, walls, roof, building, dust, ball, contactShadow, zones.group);
+  scene.add(createPitch(), grass, farGoal.group, createGoal(-1).group, walls, roof, building.group, dust, ball, contactShadow, zones.group);
 
   scene.add(new THREE.HemisphereLight(0xdfeedd, 0x14301a, 0.55));
   const spots = LIGHTS.home.map(() => new THREE.SpotLight(0xf2ffe2, 260, 32, 0.95, 0.7, 2));
@@ -168,12 +173,14 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
   let moveBall = false;
   /** Seconds since the last shot was struck, or null while the ball is at rest. */
   let shotTime: number | null = null;
+  /** Seconds spent watching the stand. */
+  let waveTime = 0;
   let focus: FeatureId | null = null;
 
   /** Where the camera should rest at the current stop and screen shape. */
   const restingShot = (): Shot => {
     const base = SHOTS[view][phone.matches ? "phone" : "wide"];
-    if (view === "home" || view === "gallery") return base;
+    if (view === "home" || view === "gallery" || view === "why") return base;
     const room = Math.max(200, width - FORM_WIDTH - EDGE);
     const back = phone.matches ? clamp((PHONE_ASPECT * height) / width, 0.45, 1.3) : Math.max(1, (COURT_SPAN * height) / room);
     const shiftX = phone.matches ? 0 : 0.5 - (FORM_WIDTH + room / 2) / width;
@@ -232,7 +239,7 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     camera.setViewOffset(width, height, current.shiftX * width, current.shiftY * height, width, height);
     camera.updateMatrixWorld();
 
-    roof.visible = building.visible = !overRoof;
+    roof.visible = building.group.visible = !overRoof;
     dust.visible = !overRoof;
     fog.density = overRoof ? 0.002 : 0.014;
     grass.visible = camera.position.y < 1.6;
@@ -272,6 +279,10 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     contactShadow.material.opacity = Math.max(0, 0.85 - (ball.position.y - BALL_RADIUS) * 1.6);
     contactShadow.visible = !overRoof;
     dust.rotation.y = elapsed * 0.004;
+
+    if (view === "why" && !still) waveTime += progress < 0.8 ? 0 : dt;
+    else waveTime = 0;
+    building.wave(waveTime || null);
 
     const arrived = view === "book" && progress > 0.55;
     zones.update(arrived, still ? 1 : Math.min(1, dt * 7));

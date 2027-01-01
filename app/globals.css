@@ -81,6 +81,7 @@ a { color: inherit; text-decoration: none; }
 .screen[data-view="pricing"] .marker { transform: translate(11.7px, -0.5px); }
 .screen[data-view="book"] .marker { transform: translateY(13px) rotate(-90deg); }
 .screen[data-view="gallery"] .marker { transform: translate(-17px, 8.4px) rotate(-26deg); }
+.screen[data-view="why"] .marker { transform: translateY(-13px) rotate(90deg); }
 .next { min-height: 48px; padding: 0 20px; display: flex; align-items: center; gap: 12px; background: rgb(32 41 32 / 0.92); font-weight: 700; white-space: nowrap; transition: background 0.25s; }
 .next:hover { background: #34423a; }
 .next svg { transition: transform 0.25s; }
@@ -171,6 +172,30 @@ a { color: inherit; text-decoration: none; }
 .lightbox img { object-fit: contain; }
 .lightbox-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; }
 
+/* Why us */
+.screen[data-view="why"] { min-height: 680px; }
+.screen[data-view="why"] .shade { background: linear-gradient(180deg, rgb(10 14 11 / 0.78) 0, transparent 150px), linear-gradient(0deg, rgb(10 14 11 / 0.96) 0, rgb(10 14 11 / 0.86) 40%, transparent 66%); }
+.why { position: absolute; inset: auto var(--gutter) 100px; z-index: 2; display: flex; flex-direction: column; gap: 22px; }
+.why .headline { font-size: clamp(34px, 4.6vw, 70px); }
+.why .line { display: inline-block; }
+.reasons { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.reasons li { position: relative; padding: 18px; display: flex; flex-direction: column; gap: 14px; background: rgb(32 41 32 / 0.94); border-top: 3px solid var(--lime); }
+.reasons li:not(:has(a)) svg { color: var(--lime); }
+/* A reason that links somewhere is one big button. */
+.reasons li:has(a) { background: var(--lime); color: var(--bg); transition: background 0.25s, border-color 0.25s, transform 0.25s; }
+.reasons li:has(a):hover { background: var(--text); border-color: var(--text); transform: translateY(-3px); }
+.reasons a::after { content: ""; position: absolute; inset: 0; }
+.reasons a:focus-visible { outline: 0; }
+.reasons li:has(a:focus-visible) { outline: 2px solid var(--text); outline-offset: 3px; }
+.reasons .reason-arrow { position: absolute; top: 24px; right: 18px; }
+.reasons h2 { margin: 0; font-size: 20px; font-weight: 800; font-stretch: 112%; line-height: 1.25; }
+.reasons p { margin-top: 4px; }
+.review { margin: 0; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 20px; background: var(--card); }
+.review blockquote { margin: 0; font-size: 18px; }
+.review figcaption { color: var(--muted); font-size: 14px; }
+.review button { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid rgb(245 246 242 / 0.4); font-size: 14px; font-weight: 700; }
+.review button:hover { border-color: var(--lime); }
+
 /* Hour labels the 3D court places over its zones */
 .court-labels { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 .court-labels > div { position: absolute; top: 0; left: 0; opacity: 0; display: flex; align-items: center; line-height: 1.1; white-space: nowrap; transition: opacity 0.3s; }
@@ -236,6 +261,18 @@ a { color: inherit; text-decoration: none; }
   .gallery-controls { display: grid; grid-template-columns: repeat(3, 1fr); }
   .gallery-controls button { padding: 0 8px; }
   .lightbox-bar { flex-direction: column; align-items: stretch; }
+  .screen[data-view="why"] { min-height: 780px; }
+  .why { bottom: 84px; gap: 14px; }
+  .why .headline { font-size: min(7.5vw, 52px); }
+  .reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .reasons li { padding: 12px; gap: 8px; }
+  .reasons li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .reasons svg { width: 24px; height: 24px; }
+  .reasons .reason-arrow { top: 14px; right: 12px; width: 18px; }
+  .reasons h2 { font-size: 16px; }
+  .reasons p { font-size: 14px; line-height: 1.4; }
+  .review { padding: 12px; gap: 12px; }
+  .review blockquote { font-size: 16px; }
   .minimap { display: none; }
   .notice { top: 96px; bottom: auto; }
 }

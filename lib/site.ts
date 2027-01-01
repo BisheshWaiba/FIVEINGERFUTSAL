@@ -8,7 +8,7 @@ export const stops = [
   { name: "Pricing", href: "/pricing" },
   { name: "Book", href: "/book" },
   { name: "Gallery", href: "/gallery" },
-  { name: "Why Us" },
+  { name: "Why Us", href: "/why-us" },
   { name: "Contact" },
 ] as const satisfies { name: string; href?: string }[];
 
@@ -59,6 +59,19 @@ export const photos: { src: string; caption: string; alt: string; preview?: bool
   { src: "/gallery/from-the-goal.jpg", caption: "From the goal", alt: "3D preview: looking up the court from inside the goal", preview: true },
   { src: "/gallery/corner.jpg", caption: "Corner view", alt: "3D preview: the court and stand from the corner", preview: true },
 ];
+
+export type Reason = { name: string; text: string; icon: "clock" | "light" | "roof" | "seats"; needs?: FeatureId; stop?: StopName };
+
+/** Why play here. A reason with `needs` is left out when that feature is not in the list above. One with `stop` links there. */
+export const reasons: Reason[] = [
+  { name: "Book in a minute", text: "Pick a day, pick an hour, send it.", icon: "clock", stop: "Book" },
+  { name: "Play after dark", text: "Bright, even light for late kick-offs.", icon: "light", needs: "lights" },
+  { name: "Rain never wins", text: "A roof overhead, whatever the season.", icon: "roof" },
+  { name: "Bring everyone", text: "Seats for the friends who came to shout.", icon: "seats", needs: "seats" },
+];
+
+/** Real customer reviews only, in their own words. `rating` is out of 5. Nothing shows while the list is empty. */
+export const reviews: { quote: string; name: string; rating?: number }[] = [];
 
 export const facility = {
   /** Opening and closing hour, 24-hour clock. TODO: replace with the real hours. */

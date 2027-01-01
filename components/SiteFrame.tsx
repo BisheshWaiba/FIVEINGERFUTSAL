@@ -15,7 +15,7 @@ type FrameValue = {
 };
 
 /** Where the camera goes for each page. */
-const VIEWS: Record<string, View> = { "/facilities": "facilities", "/pricing": "pricing", "/book": "book", "/gallery": "gallery" };
+const VIEWS: Record<string, View> = { "/facilities": "facilities", "/pricing": "pricing", "/book": "book", "/gallery": "gallery", "/why-us": "why" };
 
 const Frame = createContext<FrameValue>({ court: null, labelLayer: null, notify: () => {} });
 

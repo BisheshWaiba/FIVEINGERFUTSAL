@@ -25,8 +25,14 @@ const LIME = "#b8ff38";
 const INK = "#101411";
 const QUARTER = Math.PI / 2;
 
+export type Building = {
+  group: THREE.Group;
+  /** Sends a wave along the stand, if there is one. `time` is in seconds; null sits everyone down. */
+  wave: (time: number | null) => void;
+};
+
 /** The parts of the building around the court. Only the listed features are built; turf and lights belong to the hall. */
-export function createBuilding(features: FeatureId[]): THREE.Group {
+export function createBuilding(features: FeatureId[]): Building {
   const building = new THREE.Group();
   const box = (w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -72,8 +78,10 @@ export function createBuilding(features: FeatureId[]): THREE.Group {
     sign("P  PARKING", 3.6, LIME, -19, 4.7, -17.25);
   }
 
-  if (has("seats")) building.add(createStand("FIVE FINGER"));
-  return building;
+  if (!has("seats")) return { group: building, wave: () => {} };
+  const stand = createStand("FIVE FINGER");
+  building.add(stand.group);
+  return { group: building, wave: stand.wave };
 }
 
 function signTexture(text: string, aspect: number, paint: string) {
@@ -126,8 +134,13 @@ const LETTERS: Record<string, string[]> = {
   " ": Array(7).fill("000"),
 };
 
+/** Speed and width are in seats, height in metres, and a new wave starts `every` so many seconds. */
+const WAVE = { speed: 24, width: 3, height: 0.45, every: 5 };
+/** Where an instance matrix keeps its height. */
+const HEIGHT = 13;
+
 /** A stand along the touchline whose lime seats spell `name`. */
-function createStand(name: string): THREE.Group {
+function createStand(name: string): Building {
   const stand = new THREE.Group();
   const rows = Array.from({ length: 7 }, (_, row) => [...name].map((letter) => LETTERS[letter][row]).join("0"));
   const columns = rows[0].length;
@@ -164,5 +177,23 @@ function createStand(name: string): THREE.Group {
     });
   });
   stand.add(backs, bases);
-  return stand;
+
+  const meshes = [backs, bases].map((mesh) => ({ mesh, rest: mesh.instanceMatrix.array.slice() }));
+  let seated = true;
+  return {
+    group: stand,
+    wave(time) {
+      if (time === null && seated) return;
+      seated = time === null;
+      // Runs off the end of the stand, then rests before the next one.
+      const front = time === null ? -Infinity : (time % WAVE.every) * WAVE.speed - WAVE.width * 3;
+      for (const { mesh, rest } of meshes) {
+        for (let i = 0; i < mesh.count; i++) {
+          const away = ((i % columns) - front) / WAVE.width;
+          mesh.instanceMatrix.array[i * 16 + HEIGHT] = rest[i * 16 + HEIGHT] + WAVE.height * Math.exp(-away * away);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    },
+  };
 }
