@@ -100,10 +100,4 @@ export const contact = {
   mapEmbed: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3532!2d85.3714373!3d27.7095266!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb1b003f0183c9%3A0xe31f7a79afe9c33e!2sFive%20Finger%20Futsal%20%26%20Cricket!5e0!3m2!1sen!2snp",
   /** Opens Google Maps with the route to the court. */
   directions: "https://www.google.com/maps/dir/?api=1&destination=27.7095266%2C85.3714373&destination_place_id=ChIJyYMBPwAb6zkRPsPpr3l6H-M",
-  /** Full links to your pages. One without a link is left out. */
-  social: [
-    { name: "Facebook", url: "" },
-    { name: "Instagram", url: "" },
-    { name: "TikTok", url: "" },
-  ],
 };
