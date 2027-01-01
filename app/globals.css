@@ -80,6 +80,7 @@ a { color: inherit; text-decoration: none; }
 .screen[data-view="facilities"] .marker { transform: translate(20px, -2px) rotate(180deg); }
 .screen[data-view="pricing"] .marker { transform: translate(11.7px, -0.5px); }
 .screen[data-view="book"] .marker { transform: translateY(13px) rotate(-90deg); }
+.screen[data-view="gallery"] .marker { transform: translate(-17px, 8.4px) rotate(-26deg); }
 .next { min-height: 48px; padding: 0 20px; display: flex; align-items: center; gap: 12px; background: rgb(32 41 32 / 0.92); font-weight: 700; white-space: nowrap; transition: background 0.25s; }
 .next:hover { background: #34423a; }
 .next svg { transition: transform 0.25s; }
@@ -147,6 +148,29 @@ a { color: inherit; text-decoration: none; }
 .form-message { min-height: 42px; color: var(--muted); font-size: 14px; }
 .form-message[data-active="true"] { color: var(--lime); font-weight: 600; }
 
+/* Gallery */
+.screen[data-view="gallery"] { min-height: 680px; }
+.screen[data-view="gallery"] .shade { background: linear-gradient(180deg, rgb(10 14 11 / 0.8) 0, rgb(10 14 11 / 0.45) 150px, rgb(10 14 11 / 0.45) calc(100% - 260px), rgb(10 14 11 / 0.95) calc(100% - 90px)); }
+.gallery { position: absolute; inset: 0; z-index: 2; }
+.arc { --photo: min(760px, 74vw, (max(100svh, 680px) - 350px) * 1.5); position: absolute; inset: 92px 0 188px; display: grid; place-items: center; perspective: 1300px; overflow: hidden; touch-action: pan-y; }
+.photo { position: relative; grid-area: 1 / 1; width: var(--photo); aspect-ratio: 3 / 2; background: var(--card); user-select: none; transition: transform 0.8s var(--ease), opacity 0.6s; }
+.photo img, .lightbox img { object-fit: cover; -webkit-user-drag: none; }
+.photo span { position: absolute; left: 16px; bottom: 12px; font-weight: 700; text-shadow: 0 1px 8px #000; transition: opacity 0.4s; }
+.photo[data-middle="false"] span { opacity: 0; }
+.photo::after { content: ""; position: absolute; inset: 0; background: rgb(10 14 11 / var(--dim)); border: 2px solid transparent; transition: border-color 0.25s; }
+@media (hover: hover) { .photo:hover::after { border-color: var(--lime); } }
+.gallery-bar { position: absolute; inset: auto var(--gutter) 92px; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.gallery .headline { font-size: clamp(28px, 3.3vw, 48px); }
+.gallery .headline .line { display: inline-block; }
+.gallery-controls { display: flex; gap: 8px; }
+.gallery-controls button { min-height: 48px; padding: 0 18px; background: var(--card); font-weight: 700; white-space: nowrap; transition: background 0.25s, color 0.25s; }
+.gallery-controls button:hover { background: var(--text); color: var(--bg); }
+.lightbox { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 20px; border: 0; background: rgb(10 14 11 / 0.96); color: var(--text); touch-action: pan-y; }
+.lightbox[open] { display: flex; flex-direction: column; gap: 16px; animation: rise 0.4s var(--ease); }
+.lightbox-photo { position: relative; flex: 1; min-height: 0; pointer-events: none; }
+.lightbox img { object-fit: contain; }
+.lightbox-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; }
+
 /* Hour labels the 3D court places over its zones */
 .court-labels { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 .court-labels > div { position: absolute; top: 0; left: 0; opacity: 0; display: flex; align-items: center; line-height: 1.1; white-space: nowrap; transition: opacity 0.3s; }
@@ -204,6 +228,14 @@ a { color: inherit; text-decoration: none; }
   .times { inset: auto 0 72px; }
   .court-labels span { display: none; }
   .court-labels b { font-size: clamp(13px, 2.2vw, 24px); }
+  /* Upright photos fill an upright screen better. */
+  .arc { --photo: min(84vw, 560px, (max(100svh, 680px) - 360px) * 0.8); inset: 84px 0 214px; }
+  .photo { aspect-ratio: 4 / 5; }
+  .gallery-bar { bottom: 84px; flex-direction: column; align-items: stretch; gap: 12px; }
+  .gallery .headline { font-size: min(8vw, 48px); }
+  .gallery-controls { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .gallery-controls button { padding: 0 8px; }
+  .lightbox-bar { flex-direction: column; align-items: stretch; }
   .minimap { display: none; }
   .notice { top: 96px; bottom: auto; }
 }

@@ -7,7 +7,7 @@ export const stops = [
   { name: "Facilities", href: "/facilities" },
   { name: "Pricing", href: "/pricing" },
   { name: "Book", href: "/book" },
-  { name: "Gallery" },
+  { name: "Gallery", href: "/gallery" },
   { name: "Why Us" },
   { name: "Contact" },
 ] as const satisfies { name: string; href?: string }[];
@@ -44,6 +44,20 @@ export const packages: { name: string; minutes: number; hours: string; text: str
   { name: "Off-peak", minutes: 60, hours: "daytime", text: "Weekday games before the rush.", price: "" },
   { name: "Prime time", minutes: 60, hours: "evening", text: "The classic night match.", price: "" },
   { name: "Double session", minutes: 120, hours: "any open time", text: "Training blocks and mini tournaments.", price: "" },
+];
+
+/**
+ * Gallery photos, in order. TODO: put real photos in public/gallery and list them here without `preview`.
+ * While any photo is a preview the page says so. `alt` describes the picture for people who can't see it.
+ */
+export const photos: { src: string; caption: string; alt: string; preview?: boolean }[] = [
+  { src: "/gallery/kick-off.jpg", caption: "Kick-off spot", alt: "3D preview: a ball on the centre line in close-up grass", preview: true },
+  { src: "/gallery/stand.jpg", caption: "The stand", alt: "3D preview: lime seats spelling Five Finger across the stand", preview: true },
+  { src: "/gallery/net.jpg", caption: "Back of the net", alt: "3D preview: the ball hitting the net, seen from behind the goal", preview: true },
+  { src: "/gallery/hall.jpg", caption: "Floodlit hall", alt: "3D preview: the whole court under the floodlights", preview: true },
+  { src: "/gallery/centre-circle.jpg", caption: "Centre circle", alt: "3D preview: the centre circle from above", preview: true },
+  { src: "/gallery/from-the-goal.jpg", caption: "From the goal", alt: "3D preview: looking up the court from inside the goal", preview: true },
+  { src: "/gallery/corner.jpg", caption: "Corner view", alt: "3D preview: the court and stand from the corner", preview: true },
 ];
 
 export const facility = {

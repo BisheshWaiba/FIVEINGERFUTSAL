@@ -6,7 +6,7 @@ import { createGoal } from "./goal";
 import { LIME, createDust, createGlowTexture, createGrass, createHall, createPitch, createReflections } from "./hall";
 import { ZoneGrid, type Zone } from "./zones";
 
-export type View = "home" | "facilities" | "pricing" | "book";
+export type View = "home" | "facilities" | "pricing" | "book" | "gallery";
 
 export type Court = {
   /** Flies the camera to another stop. */
@@ -46,6 +46,7 @@ const LIGHTS: Record<View, THREE.Vector3[]> = {
   facilities: hang([-13, -3], [0, 5], [11, 0]),
   pricing: hang([0, 0], [13, -5], [13, 5]),
   book: hang([0, 0], [13, 0], [-13, 0]),
+  gallery: hang([0, 0], [13, -5], [-10, 4]),
 };
 
 /** Where the ball lies at each stop: on the centre spot, or six metres out for the shot. */
@@ -74,6 +75,10 @@ const SHOTS: Record<View, { wide: Shot; phone: Shot }> = {
   book: {
     wide: shot([0, 54, 27], [0, 0, 0.8], 40, 0, 0, 0.3, LIGHTS.book),
     phone: shot([0, 124, 61], [0, 0, 0.8], 40, 0, 0.29, 0.3, LIGHTS.book),
+  },
+  gallery: {
+    wide: shot([-17, 2.2, 8.4], [10, 1.8, -5], 50, 0, 0, 0.3, LIGHTS.gallery),
+    phone: shot([-17, 2.2, 8.4], [10, 1.8, -5], 70, 0, 0, 0.3, LIGHTS.gallery),
   },
 };
 /** Wide screens: pixels kept clear for the panel (gutter, panel and gap in globals.css) and at the right edge. */
@@ -168,7 +173,7 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
   /** Where the camera should rest at the current stop and screen shape. */
   const restingShot = (): Shot => {
     const base = SHOTS[view][phone.matches ? "phone" : "wide"];
-    if (view === "home") return base;
+    if (view === "home" || view === "gallery") return base;
     const room = Math.max(200, width - FORM_WIDTH - EDGE);
     const back = phone.matches ? clamp((PHONE_ASPECT * height) / width, 0.45, 1.3) : Math.max(1, (COURT_SPAN * height) / room);
     const shiftX = phone.matches ? 0 : 0.5 - (FORM_WIDTH + room / 2) / width;
