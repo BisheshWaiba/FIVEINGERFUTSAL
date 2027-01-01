@@ -94,8 +94,8 @@ export const facility = {
 export const contact = {
   /** Street address as a visitor would write it. */
   address: "Gothatar Marg, Kageshwari Manohara 44600",
-  /** Phone number with country code, for example "+977 980 000 0000". */
-  phone: "",
+  /** Phone numbers with country code. The "Call us" button rings the first one. */
+  phones: ["+977 9767993377", "+977 9851005093"],
   /** In Google Maps: find your place, Share, Embed a map, then copy only the link inside src="...". */
   mapEmbed: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3532!2d85.3714373!3d27.7095266!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb1b003f0183c9%3A0xe31f7a79afe9c33e!2sFive%20Finger%20Futsal%20%26%20Cricket!5e0!3m2!1sen!2snp",
   /** Opens Google Maps with the route to the court. */

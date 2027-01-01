@@ -8,8 +8,8 @@ export const metadata: Metadata = {
   description: "Find Five Finger Futsal: address, map, opening hours and phone number, or book your court on WhatsApp.",
 };
 
-const { address, phone, mapEmbed, directions } = contact;
-const call = phone && `tel:${phone.replace(/[^\d+]/g, "")}`;
+const { address, phones, mapEmbed, directions } = contact;
+const callLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 const chat = facility.whatsapp && whatsappLink(facility.whatsapp, `Hi ${siteName}, I'd like to book the court.`);
 
 export default function ContactPage() {
@@ -23,7 +23,7 @@ export default function ContactPage() {
 
       <dl className="details rise">
         <div><dt>Address</dt>{address ? <dd>{address}</dd> : unknown}</div>
-        <div><dt>Phone</dt>{phone ? <dd><a href={call}>{phone}</a></dd> : unknown}</div>
+        <div><dt>Phone</dt>{phones.length ? <dd>{phones.map((phone) => <a key={phone} href={callLink(phone)}>{phone}</a>)}</dd> : unknown}</div>
         <div><dt>Open daily</dt><dd>{formatTime(facility.opens * 60)} to {formatTime(facility.closes * 60)}</dd></div>
       </dl>
 
@@ -44,10 +44,10 @@ export default function ContactPage() {
 
       <div className="contact-actions rise rise-3">
         <OutsideLink href={chat} missing="Our WhatsApp number is coming soon." className="button">Book on WhatsApp</OutsideLink>
-        <OutsideLink href={call} missing="Our phone number is coming soon." className="button button-outline">Call us</OutsideLink>
+        <OutsideLink href={phones.length ? callLink(phones[0]) : ""} missing="Our phone number is coming soon." className="button button-outline">Call us</OutsideLink>
         <OutsideLink href={directions} missing="Our map link is coming soon." className="button button-outline">Directions</OutsideLink>
       </div>
-      {!(address && phone && mapEmbed && facility.whatsapp) && <p className="small rise rise-3">Preview details, still to be confirmed.</p>}
+      {!(address && phones.length && mapEmbed && facility.whatsapp) && <p className="small rise rise-3">Preview details, still to be confirmed.</p>}
     </main>
   );
 }
