@@ -15,7 +15,7 @@ type FrameValue = {
 };
 
 /** Where the camera goes for each page. */
-const VIEWS: Record<string, View> = { "/about": "about", "/facilities": "facilities", "/pricing": "pricing", "/book": "book", "/gallery": "gallery", "/why-us": "why" };
+const VIEWS: Record<string, View> = { "/about": "about", "/facilities": "facilities", "/pricing": "pricing", "/book": "book", "/gallery": "gallery", "/why-us": "why", "/contact": "contact" };
 
 const Frame = createContext<FrameValue>({ court: null, labelLayer: null, notify: () => {} });
 
@@ -24,20 +24,23 @@ export const useCourt = () => useContext(Frame);
 
 type StopLinkProps = { stop: StopName; className?: string; children?: ReactNode; current?: "page" | "step"; label?: string };
 
-/** Goes to a stop. Until that stop is built, says so instead of doing nothing. */
+/** Goes to a stop. */
 export function StopLink({ stop, className, children = stop, current, label }: StopLinkProps) {
-  const { notify } = useContext(Frame);
-  const href = stopHref(stop);
-  const shared = { className, "aria-current": current, "aria-label": label };
-  return href ? (
-    <Link href={href} {...shared}>
+  return (
+    <Link href={stopHref(stop)} className={className} aria-current={current} aria-label={label}>
       {children}
     </Link>
-  ) : (
-    <button type="button" onClick={() => notify(`${stop} is coming soon.`)} {...shared}>
-      {children}
-    </button>
   );
+}
+
+type OutsideLinkProps = { href: string; missing: string; className?: string; children: ReactNode };
+
+/** Opens WhatsApp, a call or a map. While `href` is empty, says what is missing instead of doing nothing. */
+export function OutsideLink({ href, missing, className, children }: OutsideLinkProps) {
+  const { notify } = useContext(Frame);
+  if (!href) return <button type="button" className={className} onClick={() => notify(missing)}>{children}</button>;
+  const newTab = href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {};
+  return <a href={href} className={className} {...newTab}>{children}</a>;
 }
 
 /** Everything that stays on screen between stops: the court, header, bottom bar and menu. */
@@ -64,7 +67,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
 
   const isCurrent = (name: StopName) => stopHref(name) === pathname;
   const index = stops.findIndex((stop) => isCurrent(stop.name));
-  const next = stops.slice(index + 1).find((stop) => stopHref(stop.name));
+  const next = stops.at(index + 1);
 
   return (
     <Frame value={{ court, labelLayer, notify: setNotice }}>

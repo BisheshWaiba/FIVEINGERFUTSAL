@@ -1,6 +1,6 @@
 export const siteName = "Five Finger Futsal";
 
-/** Every stop on the site, in order. A stop without an address isn't built yet. */
+/** Every stop on the site, in order. */
 export const stops = [
   { name: "Home", href: "/" },
   { name: "About Us", href: "/about" },
@@ -9,15 +9,12 @@ export const stops = [
   { name: "Book", href: "/book" },
   { name: "Gallery", href: "/gallery" },
   { name: "Why Us", href: "/why-us" },
-  { name: "Contact" },
-] as const satisfies { name: string; href?: string }[];
+  { name: "Contact", href: "/contact" },
+] as const;
 
 export type StopName = (typeof stops)[number]["name"];
 
-export const stopHref = (name: StopName): string | undefined => {
-  const stop: { name: string; href?: string } | undefined = stops.find((s) => s.name === name);
-  return stop?.href;
-};
+export const stopHref = (name: StopName) => stops.find((stop) => stop.name === name)!.href;
 
 export const headerStops: StopName[] = ["Home", "About Us", "Facilities", "Pricing", "Gallery", "Contact"];
 
@@ -93,4 +90,23 @@ export const facility = {
   whatsapp: "",
   /** Hours already taken, by date: { "2027-01-15": [18, 19] } marks 18:00 to 20:00 as booked. */
   booked: {} as Record<string, number[]>,
+};
+
+/**
+ * How to reach you. TODO: fill in the real details. Opening hours and the WhatsApp number are in `facility` above.
+ * While anything here is empty the page says the details are a preview.
+ */
+export const contact = {
+  /** Street address as a visitor would write it. Also used for directions. */
+  address: "",
+  /** Phone number with country code, for example "+977 980 000 0000". */
+  phone: "",
+  /** In Google Maps: find your place, Share, Embed a map, then copy only the link inside src="...". */
+  mapEmbed: "",
+  /** Full links to your pages. One without a link is left out. */
+  social: [
+    { name: "Facebook", url: "" },
+    { name: "Instagram", url: "" },
+    { name: "TikTok", url: "" },
+  ],
 };
