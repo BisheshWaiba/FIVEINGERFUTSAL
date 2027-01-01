@@ -8,9 +8,10 @@ const LINE = 0.09;
 export const standard = (color: number, roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness, envMapIntensity: 0.35, ...extra });
 
-export function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+/** `software` draws without the graphics chip, which now and then garbles the edge of large letters. */
+export function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void, software = false) {
   const canvas = Object.assign(document.createElement("canvas"), { width, height });
-  draw(canvas.getContext("2d")!);
+  draw(canvas.getContext("2d", { willReadFrequently: software })!);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;

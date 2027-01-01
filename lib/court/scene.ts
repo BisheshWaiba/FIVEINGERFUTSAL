@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { FeatureId } from "../site";
 import { BALL_RADIUS, createBall, dropHeight, SHOT_SECONDS, shotPath } from "./ball";
-import { createBuilding, FEATURE_SPOTS } from "./building";
+import { createBuilding } from "./building";
 import { createGoal } from "./goal";
 import { LIME, createDust, createGlowTexture, createGrass, createHall, createPitch, createReflections } from "./hall";
 import { ZoneGrid, type Zone } from "./zones";
@@ -11,10 +11,6 @@ export type View = "home" | "about" | "facilities" | "pricing" | "book" | "galle
 export type Court = {
   /** Flies the camera to another stop. */
   goTo: (view: View) => void;
-  /** At the facilities stop, walks over to one feature, or back to the whole hall. */
-  focusOn: (feature: FeatureId | null) => void;
-  /** HTML tags to keep over the features while the whole hall is in view. */
-  setTags: (tags: Map<FeatureId, HTMLElement>) => void;
   /** At the pricing stop, shoots at the goal. Returns how long to watch in milliseconds, or 0 if there is nothing to see. */
   shoot: () => number;
   setZones: (zones: Zone[]) => void;
@@ -75,8 +71,8 @@ const SHOTS: Record<View, { wide: Shot; phone: Shot }> = {
     phone: shot([-31, 29, -38], [1, 1, 1], 46, 0, 0.25, 1.2, LIGHTS.about),
   },
   facilities: {
-    wide: shot([20.5, 6.6, -2.5], [-9, 1.6, -2.5], 52, 0, 0, 0.25, LIGHTS.facilities),
-    phone: shot([20.5, 6.6, -2.5], [-9, 1.6, 0.4], 74, 0, 0.26, 0.25, LIGHTS.facilities),
+    wide: shot([20.5, 6.6, -2.5], [-9, 1.6, -2.5], 52, 0, 0, 0, LIGHTS.facilities),
+    phone: shot([20.5, 6.6, -2.5], [-9, 1.6, 0.4], 74, 0, 0.26, 0, LIGHTS.facilities),
   },
   pricing: {
     wide: shot([11.7, 0.5, -0.5], [20, 0.95, -0.1], 38, 0, 0, 0.06, LIGHTS.pricing),
@@ -190,16 +186,14 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
   let running = false;
   let stopped = false;
   let labels: HTMLElement[] = [];
-  let tags = new Map<FeatureId, HTMLElement>();
   let view = firstView;
   let ballHome = ballSpot(firstView);
   /** Set when the ball has to be put down somewhere new; it happens mid-flight, out of sight. */
   let moveBall = false;
   /** Seconds since the last shot was struck (below zero just before it), or null while the ball is at rest. */
   let shotTime: number | null = null;
-  /** Seconds spent watching the stand. */
-  let waveTime = 0;
-  let focus: FeatureId | null = null;
+  /** Seconds since the name on the wall was switched on. */
+  let nameTime = 0;
 
   /** Where the camera should rest at the current stop and screen shape. */
   const restingShot = (): Shot => {
@@ -214,14 +208,9 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
       return { ...base, shiftX, eye: base.eye.clone().sub(base.look).multiplyScalar(away).add(base.look) };
     }
     if (view === "facilities") {
-      if (!focus) {
-        if (phone.matches) return base;
-        const needed = 2 * THREE.MathUtils.radToDeg(Math.atan((HALL_REACH * height) / room));
-        return { ...base, shiftX, fov: Math.max(base.fov, needed) };
-      }
-      const spot = FEATURE_SPOTS[focus];
-      const { eye, look, fov } = phone.matches ? (spot.phone ?? { ...spot, fov: 66 }) : spot;
-      return shot(eye, look, fov, shiftX, base.shiftY, 0.12, base.lights);
+      if (phone.matches) return base;
+      const needed = 2 * THREE.MathUtils.radToDeg(Math.atan((HALL_REACH * height) / room));
+      return { ...base, shiftX, fov: Math.max(base.fov, needed) };
     }
     return { ...base, shiftX, eye: base.eye.clone().sub(base.look).multiplyScalar(back).add(base.look) };
   };
@@ -321,9 +310,10 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     contactShadow.visible = !overRoof;
     dust.rotation.y = elapsed * 0.004;
 
-    if (view === "why" && !still) waveTime += progress < 0.8 ? 0 : dt;
-    else waveTime = 0;
-    building.wave(waveTime || null);
+    // At the facilities stop the name would sit right behind the text, so it stays off.
+    const showName = view === "why" && !still;
+    nameTime = showName && progress > 0.8 ? nameTime + dt : 0;
+    building.lightName(showName ? nameTime : view === "facilities" ? -1 : null, still ? 1 : 1 - Math.exp(-dt * 9));
 
     const arrived = view === "book" && progress > 0.55;
     zones.update(arrived, still ? 1 : Math.min(1, dt * 7));
@@ -331,15 +321,6 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
       zones.placeLabels(labels, camera, width, height);
       const opacity = view === "book" && progress > 0.8 ? "1" : "0";
       for (const label of labels) label.style.opacity = opacity;
-    }
-
-    const showTags = view === "facilities" && !focus && progress > 0.8 && !phone.matches;
-    for (const [id, tag] of tags) {
-      const at = new THREE.Vector3(...FEATURE_SPOTS[id].tag).project(camera);
-      const x = ((at.x + 1) / 2) * width;
-      const y = ((1 - at.y) / 2) * height;
-      tag.style.transform = `translate(${x}px, ${y}px)`;
-      tag.style.visibility = showTags && at.z < 1 && x > FORM_WIDTH + 16 && x < width - 120 ? "visible" : "hidden";
     }
 
     renderer.render(scene, camera);
@@ -431,15 +412,6 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
       view = next;
       moveBall = true;
       fly();
-    },
-    focusOn(next) {
-      if (next === focus) return;
-      focus = next;
-      if (view === "facilities") fly();
-    },
-    setTags(next) {
-      tags = next;
-      refresh();
     },
     shoot() {
       if (view !== "pricing" || !running || reduced.matches || moveBall || shotTime !== null) return 0;

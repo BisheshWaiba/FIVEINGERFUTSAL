@@ -5,14 +5,13 @@ import { features, featuresConfirmed, reasons, reviews, type Reason } from "@/li
 
 export const metadata: Metadata = {
   title: "Why us | Five Finger Futsal",
-  description: "Why teams play at Five Finger Futsal: quick booking, bright lights, a roof overhead and room for everyone.",
+  description: "Why teams play at Five Finger Futsal: quick booking, bright lights and a roof overhead.",
 };
 
 const ICONS: Record<Reason["icon"], string> = {
   clock: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 7v5l3.5 2",
   light: "M4 5h16l-2 5H6zM8 14l-2 6M12 14v6M16 14l2 6",
   roof: "M2 12l10-8 10 8M5 10v10h14V10",
-  seats: "M5 4v9h5V4M14 4v9h5V4M3 13h18M5 13v7M19 13v7",
 };
 
 export default function WhyUsPage() {

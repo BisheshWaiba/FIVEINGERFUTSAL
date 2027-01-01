@@ -1,20 +1,26 @@
 import type { Metadata } from "next";
-import { FacilityTour } from "@/components/FacilityTour";
-import { featuresConfirmed } from "@/lib/site";
+import { features, featuresConfirmed } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Facilities | Five Finger Futsal",
-  description: "Walk around the Five Finger Futsal hall in 3D and see what is there, from the turf to the touchline.",
+  description: "See what is at Five Finger Futsal, from the turf and the floodlights to everything around the court.",
 };
 
 export default function FacilitiesPage() {
   return (
     <main className="panel facilities">
       <h1 className="headline">
-        <span className="line"><span>Walk the</span></span>{" "}
-        <span className="line lime"><span>building.</span></span>
+        <span className="line"><span>Step</span></span>{" "}
+        <span className="line lime"><span>inside.</span></span>
       </h1>
-      <FacilityTour />
+      <ul className="features rise rise-2">
+        {features.map(({ id, name, text }) => (
+          <li key={id}>
+            <h2>{name}</h2>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ul>
       {!featuresConfirmed && <p className="small rise rise-3">Preview list, still to be confirmed.</p>}
     </main>
   );

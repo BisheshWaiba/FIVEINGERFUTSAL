@@ -2,33 +2,14 @@ import * as THREE from "three";
 import type { FeatureId } from "../site";
 import { canvasTexture, standard } from "./hall";
 
-type Viewpoint = { eye: number[]; look: number[]; fov: number };
-
-/** Where each feature's tag hangs, and the camera's view of it. Phones widen the view unless they have their own. */
-export const FEATURE_SPOTS: Record<FeatureId, Viewpoint & { tag: number[]; phone?: Viewpoint }> = {
-  turf: { tag: [3, 0, -3], eye: [7, 1.1, -5.5], look: [0, 0.1, -1], fov: 46 },
-  lights: { tag: [-8, 8.5, -7], eye: [4, 2.2, 1], look: [-9, 8, -7], fov: 46 },
-  changing: { tag: [-25.8, 4.5, -7.1], eye: [-15, 2.3, -4.5], look: [-26, 2, -7.1], fov: 46 },
-  parking: { tag: [-19, 5.8, -17.2], eye: [-13, 2.3, -8], look: [-19, 2.1, -17.2], fov: 46 },
-  seats: {
-    tag: [-15, 4.4, 14.5],
-    // Far enough back to read the whole name; phones frame its first word.
-    eye: [0, 3.6, -16],
-    look: [0, 2.3, 14],
-    fov: 56,
-    phone: { eye: [10.45, 3.2, -8], look: [10.45, 2.3, 14], fov: 66 },
-  },
-  refreshments: { tag: [-25.8, 5.1, 6.5], eye: [-17, 2.1, 4.2], look: [-26, 1.9, 6.5], fov: 46 },
-};
-
 const LIME = "#b8ff38";
 const INK = "#101411";
 const QUARTER = Math.PI / 2;
 
 export type Building = {
   group: THREE.Group;
-  /** Sends a wave along the stand, if there is one. `time` is in seconds; null sits everyone down. */
-  wave: (time: number | null) => void;
+  /** Lights the name on the wall letter by letter. `time` is seconds since it was switched on; null means fully lit. `ease` is how far to fade this frame, from 0 to 1. */
+  lightName: (time: number | null, ease: number) => void;
 };
 
 /** The parts of the building around the court. Only the listed features are built; turf and lights belong to the hall. */
@@ -78,10 +59,9 @@ export function createBuilding(features: FeatureId[]): Building {
     sign("P  PARKING", 3.6, LIME, -19, 4.7, -17.25);
   }
 
-  if (!has("seats")) return { group: building, wave: () => {} };
-  const stand = createStand("FIVE FINGER");
-  building.add(stand.group);
-  return { group: building, wave: stand.wave };
+  const name = createNameWall("FIVE FINGER");
+  building.add(name.group);
+  return { group: building, lightName: name.lightName };
 }
 
 function signTexture(text: string, aspect: number, paint: string) {
@@ -99,7 +79,7 @@ function signTexture(text: string, aspect: number, paint: string) {
     setSize(size);
     setSize(size * Math.min(1, (width * 0.86) / ctx.measureText(text).width));
     ctx.fillText(text, width / 2, height * 0.53);
-  });
+  }, true);
 }
 
 /** The view out through the gate: parking bays at night. */
@@ -122,78 +102,48 @@ const carParkTexture = () =>
     }
   });
 
-/** Seven rows of pixels per letter, one seat each. Add a letter here before using it on the stand. */
-const LETTERS: Record<string, string[]> = {
-  F: ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
-  I: ["111", "010", "010", "010", "010", "010", "111"],
-  V: ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
-  E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-  N: ["10001", "11001", "11001", "10101", "10011", "10011", "10001"],
-  G: ["01111", "10000", "10000", "10011", "10001", "10001", "01111"],
-  R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-  " ": Array(7).fill("000"),
-};
+/** Letter height and the gap between letters in metres, and seconds between one letter lighting up and the next. */
+const NAME = { height: 3.2, gap: 0.3, step: 0.13 };
+const UNLIT = 0.1;
 
-/** Speed and width are in seats, height in metres, and a new wave starts `every` so many seconds. */
-const WAVE = { speed: 24, width: 3, height: 0.45, every: 5 };
-/** Where an instance matrix keeps its height. */
-const HEIGHT = 13;
-
-/** A stand along the touchline whose lime seats spell `name`. */
-function createStand(name: string): Building {
-  const stand = new THREE.Group();
-  const rows = Array.from({ length: 7 }, (_, row) => [...name].map((letter) => LETTERS[letter][row]).join("0"));
-  const columns = rows[0].length;
-  const seat = standard(0xffffff, 0.5);
-  const backs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.5, 0.07), seat, columns * 7);
-  const bases = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.07, 0.4), seat, columns * 7);
-  const concrete = standard(0x151b16, 0.9);
-  const lit = new THREE.Color(0x9be01f);
-  const dark = new THREE.Color(0x2b382e);
-  const place = new THREE.Object3D();
-
-  rows.forEach((pixels, row) => {
-    const up = 6 - row;
-    const y = 0.35 + up * 0.5;
-    const z = 12.55 + up * 0.66;
-    const step = new THREE.Mesh(new THREE.BoxGeometry(columns * 0.55 + 1, y, 0.66), concrete);
-    step.position.set(0, y / 2, z + 0.1);
-    stand.add(step);
-    [...pixels].forEach((pixel, column) => {
-      const i = row * columns + column;
+/** The name in lit letters on the wall along the touchline, facing the court. */
+function createNameWall(name: string): Building {
+  const wall = new THREE.Group();
+  const pixels = 256;
+  const family = getComputedStyle(document.body).fontFamily;
+  const letters: THREE.MeshBasicMaterial[] = [];
+  let along = 0;
+  for (const letter of name) {
+    const font = `900 expanded ${pixels}px ${family}`;
+    const ruler = document.createElement("canvas").getContext("2d")!;
+    ruler.font = font;
+    const width = Math.ceil(ruler.measureText(letter).width);
+    const metres = (width / pixels) * NAME.height;
+    if (letter !== " ") {
+      const map = canvasTexture(width, pixels, (ctx) => {
+        ctx.font = font;
+        ctx.fillStyle = "#fff";
+        ctx.textBaseline = "middle";
+        ctx.fillText(letter, 0, pixels * 0.53);
+      }, true);
+      const material = new THREE.MeshBasicMaterial({ map, color: LIME, transparent: true, depthWrite: false, toneMapped: false, fog: false });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(metres, NAME.height), material);
       // Seen from the pitch, left to right runs towards -x.
-      const x = (columns / 2 - column - 0.5) * 0.55;
-      const color = pixel === "1" ? lit : dark;
-      place.position.set(x, y + 0.5, z + 0.3);
-      place.rotation.x = 0.12;
-      place.updateMatrix();
-      backs.setMatrixAt(i, place.matrix);
-      backs.setColorAt(i, color);
-      place.position.set(x, y + 0.26, z + 0.08);
-      place.rotation.x = 0;
-      place.updateMatrix();
-      bases.setMatrixAt(i, place.matrix);
-      bases.setColorAt(i, color);
-    });
-  });
-  stand.add(backs, bases);
-
-  const meshes = [backs, bases].map((mesh) => ({ mesh, rest: mesh.instanceMatrix.array.slice() }));
-  let seated = true;
+      mesh.position.x = -(along + metres / 2);
+      mesh.rotation.y = Math.PI;
+      wall.add(mesh);
+      letters.push(material);
+    }
+    along += metres + NAME.gap;
+  }
+  wall.position.set((along - NAME.gap) / 2, 3.5, 17.1);
   return {
-    group: stand,
-    wave(time) {
-      if (time === null && seated) return;
-      seated = time === null;
-      // Runs off the end of the stand, then rests before the next one.
-      const front = time === null ? -Infinity : (time % WAVE.every) * WAVE.speed - WAVE.width * 3;
-      for (const { mesh, rest } of meshes) {
-        for (let i = 0; i < mesh.count; i++) {
-          const away = ((i % columns) - front) / WAVE.width;
-          mesh.instanceMatrix.array[i * 16 + HEIGHT] = rest[i * 16 + HEIGHT] + WAVE.height * Math.exp(-away * away);
-        }
-        mesh.instanceMatrix.needsUpdate = true;
-      }
+    group: wall,
+    lightName(time, ease) {
+      letters.forEach((material, i) => {
+        const target = time === null || time > i * NAME.step ? 1 : UNLIT;
+        material.opacity += (target - material.opacity) * ease;
+      });
     },
   };
 }
