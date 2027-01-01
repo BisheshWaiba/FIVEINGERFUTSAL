@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { covered, finishTimes, formatTime, hoursOf, requestMessage, upcomingDays, whatsappLink } from "./booking.ts";
+import { covered, finishTimes, formatTime, formatMonths, hoursOf, requestMessage, rowStart, upcomingDays, whatsappLink } from "./booking.ts";
 
 const venue = { opens: 6, closes: 22, whatsapp: "", booked: { "2027-01-02": [10, 15] } };
 const day = new Date(2027, 0, 2);
@@ -35,7 +35,23 @@ test("a half-hour finish half fills the last hour", () => {
 });
 
 test("days run on across a month end", () => {
-  assert.deepEqual(upcomingDays(new Date(2027, 0, 29, 23)).map((d) => d.getDate()), [29, 30, 31, 1, 2, 3, 4]);
+  assert.deepEqual(upcomingDays(new Date(2027, 0, 29, 23)).slice(0, 7).map((d) => d.getDate()), [29, 30, 31, 1, 2, 3, 4]);
+});
+
+test("bookings reach one month ahead", () => {
+  const last = (now: Date) => upcomingDays(now).at(-1)!.toDateString();
+  assert.equal(last(new Date(2027, 0, 2, 9)), new Date(2027, 1, 2).toDateString());
+  assert.equal(last(new Date(2027, 0, 31, 23, 59)), new Date(2027, 1, 28).toDateString());
+  assert.equal(last(new Date(2027, 11, 15)), new Date(2028, 0, 15).toDateString());
+});
+
+test("the row of days moves to the week with the chosen day", () => {
+  assert.deepEqual([0, 6, 7, 20, 27, 31].map((index) => rowStart(index, 32)), [0, 0, 7, 14, 21, 25]);
+});
+
+test("the heading names both months when the days cross into a new one", () => {
+  assert.equal(formatMonths(new Date(2027, 0, 2), new Date(2027, 0, 8)), "January 2027");
+  assert.equal(formatMonths(new Date(2027, 0, 29), new Date(2027, 1, 4)), "Jan to Feb 2027");
 });
 
 test("the WhatsApp link carries the whole request", () => {

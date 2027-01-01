@@ -2,7 +2,10 @@ import { facility, siteName } from "./site.ts";
 
 /* Times are minutes after midnight. Starts are on the hour, finishes every half hour. */
 
-export const DAYS_AHEAD = 7;
+/** Days in the quick row. The calendar reaches the rest. */
+export const DAYS_SHOWN = 7;
+/** How many months ahead a day can be requested. */
+const MONTHS_AHEAD = 1;
 const MIN_LENGTH = 60;
 const STEP = 30;
 
@@ -15,9 +18,29 @@ export const formatTime = (minutes: number) =>
 
 export const formatDay = (day: Date) => day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
-export function upcomingDays(now: Date): Date[] {
-  return Array.from({ length: DAYS_AHEAD }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
+/** "January 2027", or "Jan to Feb 2027" when the days run into another month. */
+export function formatMonths(from: Date, to: Date): string {
+  if (from.getMonth() === to.getMonth()) return from.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  return `${from.toLocaleDateString("en-GB", { month: "short" })} to ${to.toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`;
 }
+
+export const daysInMonth = (month: Date): Date[] =>
+  Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1));
+
+/** Every day that can be requested: today up to the same date next month, or that month's last day if it is shorter. */
+export function upcomingDays(now: Date): Date[] {
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + MONTHS_AHEAD + 1, 0);
+  const last = new Date(monthEnd.getFullYear(), monthEnd.getMonth(), Math.min(now.getDate(), monthEnd.getDate()));
+  const days: Date[] = [];
+  for (let i = 0; ; i++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    if (day > last) return days;
+    days.push(day);
+  }
+}
+
+/** Where the quick row starts so that it includes day number `index`, moving a week at a time. */
+export const rowStart = (index: number, total: number) => Math.max(0, Math.min(index - (index % DAYS_SHOWN), total - DAYS_SHOWN));
 
 const dateKey = (day: Date) =>
   `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;

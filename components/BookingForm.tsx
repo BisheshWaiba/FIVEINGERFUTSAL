@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { covered, DAYS_AHEAD, finishTimes, formatDay, formatTime, hoursOf, requestMessage, upcomingDays, whatsappLink, type Hour } from "@/lib/booking";
+import { covered, DAYS_SHOWN, finishTimes, formatDay, formatMonths, formatTime, hoursOf, requestMessage, rowStart, upcomingDays, whatsappLink, type Hour } from "@/lib/booking";
 import { facility, packages } from "@/lib/site";
+import { DatePicker } from "./DatePicker";
 import { useCourt } from "./SiteFrame";
 import { TimePicker } from "./TimePicker";
 
@@ -20,7 +21,7 @@ export function BookingForm() {
   const [length, setLength] = useState(60);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [openPicker, setOpenPicker] = useState<"From" | "To" | null>(null);
+  const [openPicker, setOpenPicker] = useState<"Day" | "From" | "To" | null>(null);
   const [invalid, setInvalid] = useState<Field | null>(null);
   const [message, setMessage] = useState("");
 
@@ -36,6 +37,8 @@ export function BookingForm() {
 
   const days = useMemo(() => (now ? upcomingDays(now) : []), [now]);
   const day = days[dayIndex];
+  const firstShown = rowStart(dayIndex, days.length);
+  const row = days.slice(firstShown, firstShown + DAYS_SHOWN);
   const hours = useMemo(() => (day && now ? hoursOf(day, now) : []), [day, now]);
 
   const clearMessage = () => {
@@ -57,6 +60,7 @@ export function BookingForm() {
     clearMessage();
   };
 
+  const toggleDay = useCallback((open: boolean) => setOpenPicker((was) => (open ? "Day" : was === "Day" ? null : was)), []);
   const toggleFrom = useCallback((open: boolean) => setOpenPicker((was) => (open ? "From" : was === "From" ? null : was)), []);
   const toggleTo = useCallback((open: boolean) => setOpenPicker((was) => (open ? "To" : was === "To" ? null : was)), []);
 
@@ -88,13 +92,24 @@ export function BookingForm() {
   return (
     <>
       <form ref={form} className="booking-form rise rise-2" noValidate onSubmit={submit}>
-        <div className="days" role="group" aria-label="Day">
-          {Array.from({ length: DAYS_AHEAD }, (_, i) => (
-            <button key={i} type="button" disabled={!days[i]} aria-pressed={!!days[i] && i === dayIndex} aria-label={days[i] && formatDay(days[i])} onClick={() => pickDay(i)}>
-              <small>{days[i]?.toLocaleDateString("en-GB", { weekday: "short" }) ?? "\u00a0"}</small>
-              {days[i]?.getDate() ?? "\u00a0"}
-            </button>
-          ))}
+        <div className="day-choice">
+          <b>{row.length ? formatMonths(row[0], row[row.length - 1]) : "\u00a0"}</b>
+          <DatePicker
+            days={days}
+            selected={dayIndex}
+            isFull={(date) => !!now && !hoursOf(date, now).some((hour) => hour.state === "open")}
+            open={openPicker === "Day"}
+            onOpen={toggleDay}
+            onPick={pickDay}
+          />
+          <div className="days" role="group" aria-label="Day">
+            {Array.from({ length: DAYS_SHOWN }, (_, i) => (
+              <button key={i} type="button" disabled={!row[i]} aria-pressed={!!row[i] && firstShown + i === dayIndex} aria-label={row[i] && formatDay(row[i])} onClick={() => pickDay(firstShown + i)}>
+                <small>{row[i]?.toLocaleDateString("en-GB", { weekday: "short" }) ?? "\u00a0"}</small>
+                {row[i]?.getDate() ?? "\u00a0"}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="pair pickers">
