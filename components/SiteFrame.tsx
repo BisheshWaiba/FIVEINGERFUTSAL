@@ -1,12 +1,57 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import type { Court } from "@/lib/court/scene";
+import { headerStops, siteName, stopHref, stops, type StopName } from "@/lib/site";
 import { CourtCanvas } from "./CourtCanvas";
-import { headerStops, siteName, stops, type Stop } from "@/lib/site";
 
-export function HomeScreen() {
+type FrameValue = {
+  court: Court | null;
+  /** Sits exactly over the court, for labels the court keeps in place. */
+  labelLayer: HTMLElement | null;
+  notify: (message: string) => void;
+};
+
+const Frame = createContext<FrameValue>({ court: null, labelLayer: null, notify: () => {} });
+
+/** The live 3D court (null while it loads and on devices that can't run it) and the layer for its labels. */
+export const useCourt = () => useContext(Frame);
+
+type StopLinkProps = { stop: StopName; className?: string; children?: ReactNode; current?: "page" | "step"; label?: string };
+
+/** Goes to a stop. Until that stop is built, says so instead of doing nothing. */
+export function StopLink({ stop, className, children = stop, current, label }: StopLinkProps) {
+  const { notify } = useContext(Frame);
+  const href = stopHref(stop);
+  const shared = { className, "aria-current": current, "aria-label": label };
+  return href ? (
+    <Link href={href} {...shared}>
+      {children}
+    </Link>
+  ) : (
+    <button type="button" onClick={() => notify(`${stop} is coming soon.`)} {...shared}>
+      {children}
+    </button>
+  );
+}
+
+/** Everything that stays on screen between stops: the court, header, bottom bar and menu. */
+export function SiteFrame({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const view = pathname === "/book" ? "book" : "home";
   const menu = useRef<HTMLDialogElement>(null);
+  const [court, setCourt] = useState<Court | null>(null);
+  const [labelLayer, setLabelLayer] = useState<HTMLElement | null>(null);
   const [notice, setNotice] = useState("");
+
+  useEffect(() => court?.goTo(view), [court, view]);
+
+  useEffect(() => {
+    setNotice("");
+    menu.current?.close();
+  }, [pathname]);
 
   useEffect(() => {
     if (!notice) return;
@@ -14,110 +59,93 @@ export function HomeScreen() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  // Until the other stops are built, their buttons say so instead of doing nothing.
-  const go = (stop: Stop) => {
-    menu.current?.close();
-    setNotice(stop === "Home" ? "" : stop === "Book" ? "Online booking is coming soon." : `${stop} is coming soon.`);
-  };
+  const isCurrent = (name: StopName) => stopHref(name) === pathname;
+  const index = stops.findIndex((stop) => isCurrent(stop.name));
+  const next = stops.slice(index + 1).find((stop) => stopHref(stop.name));
 
   return (
-    <div className="screen">
-      <CourtCanvas />
-      <div className="shade" />
+    <Frame value={{ court, labelLayer, notify: setNotice }}>
+      <div className="screen" data-view={view}>
+        <CourtCanvas view={view} onCourt={setCourt} />
+        <div className="shade" />
+        <div ref={setLabelLayer} className="court-times" aria-hidden="true" />
 
-      <header className="top">
-        <button type="button" className="logo" onClick={() => go("Home")} aria-label={`${siteName}, home`}>
-          <svg aria-hidden="true" width="38" height="38" viewBox="0 0 38 38" fill="none">
-            <path d="M4 16v18h30V16" stroke="currentColor" strokeWidth="3" />
-            <path d="M6 20V11M12.5 20V6M19 20V3M25.5 20V6M32 20V11" stroke="var(--lime)" strokeWidth="4.5" strokeLinecap="round" />
-          </svg>
-          <span>
-            Five Finger
-            <br />
-            Futsal
-          </span>
-        </button>
-
-        <nav className="links" aria-label="Main">
-          {headerStops.map((stop) => (
-            <button key={stop} type="button" onClick={() => go(stop)} aria-current={stop === "Home" ? "page" : undefined}>
-              {stop}
-            </button>
-          ))}
-        </nav>
-
-        <div className="top-actions">
-          <button type="button" className="button button-small" onClick={() => go("Book")}>
-            Book now
-          </button>
-          <button type="button" className="menu-button" aria-label="Open menu" aria-haspopup="dialog" onClick={() => menu.current?.showModal()}>
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-              <path d="M3 8h18M3 16h12" />
+        <header className="top">
+          <Link href="/" className="logo" aria-label={`${siteName}, home`}>
+            <svg aria-hidden="true" width="38" height="38" viewBox="0 0 38 38" fill="none">
+              <path d="M4 16v18h30V16" stroke="currentColor" strokeWidth="3" />
+              <path d="M6 20V11M12.5 20V6M19 20V3M25.5 20V6M32 20V11" stroke="var(--lime)" strokeWidth="4.5" strokeLinecap="round" />
             </svg>
-          </button>
-        </div>
-      </header>
+            <span>
+              Five Finger
+              <br />
+              Futsal
+            </span>
+          </Link>
 
-      <main className="hero">
-        <p className="label rise">The home of futsal</p>
-        <h1 className="headline">
-          <span className="line"><span>Your game.</span></span>{" "}
-          <span className="line"><span>Your court.</span></span>{" "}
-          <span className="line lime"><span>Your moment.</span></span>
-        </h1>
-        <p className="lead rise rise-2">
-          Experience the game at its best. Bring your team, book your slot and make every match count.
+          <nav className="links" aria-label="Main">
+            {headerStops.map((name) => (
+              <StopLink key={name} stop={name} current={isCurrent(name) ? "page" : undefined} />
+            ))}
+          </nav>
+
+          <div className="top-actions">
+            <StopLink stop="Book" className="button button-small">
+              Book now
+            </StopLink>
+            <button type="button" className="menu-button" aria-label="Open menu" aria-haspopup="dialog" onClick={() => menu.current?.showModal()}>
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                <path d="M3 8h18M3 16h12" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        {children}
+
+        <p className="notice" role="status" data-show={notice !== ""}>
+          {notice}
         </p>
-        <div className="actions rise rise-3">
-          <button type="button" className="button" onClick={() => go("Book")}>
-            Book your court
-          </button>
-          <button type="button" className="button button-outline" onClick={() => go("Facilities")}>
-            Explore our facility
-          </button>
-        </div>
-      </main>
 
-      <p className="notice" role="status" data-show={notice !== ""}>
-        {notice}
-      </p>
-
-      <nav className="bottom" aria-label="Court tour">
-        <svg className="minimap" aria-hidden="true" width="104" height="60" viewBox="-26 -15 52 30">
-          <g fill="none" stroke="currentColor" strokeOpacity=".55" strokeWidth=".7">
-            <path d="M-20-10h40v20h-40zM0-10v20M-20-6a6 6 0 0 1 0 12M20-6a6 6 0 0 0 0 12" />
-            <circle r="3" />
-          </g>
-          <path d="M-.7 0l9-4.5v9z" fill="var(--lime)" fillOpacity=".4" />
-          <circle cx="-.7" r="1.9" fill="var(--lime)" />
-        </svg>
-        <div className="stops">
-          {stops.map((stop) => (
-            <button key={stop} type="button" onClick={() => go(stop)} aria-label={stop} aria-current={stop === "Home" ? "step" : undefined}>
-              <span>{stop}</span>
-            </button>
-          ))}
-        </div>
-        <button type="button" className="next" onClick={() => go("About Us")}>
-          About Us
-          <svg aria-hidden="true" width="14" height="18" viewBox="0 0 14 18" fill="none" stroke="var(--lime)" strokeWidth="2.4">
-            <path d="M7 1v15M1 10l6 6 6-6" />
+        <nav className="bottom" aria-label="Court tour">
+          <svg className="minimap" aria-hidden="true" width="104" height="60" viewBox="-26 -15 52 30">
+            <g fill="none" stroke="currentColor" strokeOpacity=".55" strokeWidth=".7">
+              <path d="M-20-10h40v20h-40zM0-10v20M-20-6a6 6 0 0 1 0 12M20-6a6 6 0 0 0 0 12" />
+              <circle r="3" />
+            </g>
+            <g className="marker">
+              <path d="M0 0l9-4.5v9z" fill="var(--lime)" fillOpacity=".4" />
+              <circle r="1.9" fill="var(--lime)" />
+            </g>
           </svg>
-        </button>
-      </nav>
-
-      <dialog ref={menu} className="menu" aria-label="Menu">
-        <button type="button" className="menu-close" onClick={() => menu.current?.close()}>
-          Close
-        </button>
-        <nav aria-label="Mobile">
-          {stops.map((stop) => (
-            <button key={stop} type="button" onClick={() => go(stop)} aria-current={stop === "Home" ? "page" : undefined}>
-              {stop}
-            </button>
-          ))}
+          <div className="stops">
+            {stops.map(({ name }, i) => (
+              <div key={name} data-passed={i <= index}>
+                <StopLink stop={name} label={name} current={isCurrent(name) ? "step" : undefined}>
+                  <span>{name}</span>
+                </StopLink>
+              </div>
+            ))}
+          </div>
+          <StopLink stop={next?.name ?? "Home"} className="next">
+            {next?.name ?? "Back to kick-off"}
+            <svg aria-hidden="true" width="14" height="18" viewBox="0 0 14 18" fill="none" stroke="var(--lime)" strokeWidth="2.4">
+              <path d={next ? "M7 1v15M1 10l6 6 6-6" : "M7 17V2M1 8l6-6 6 6"} />
+            </svg>
+          </StopLink>
         </nav>
-      </dialog>
-    </div>
+
+        <dialog ref={menu} className="menu" aria-label="Menu" onClick={(event) => (event.target as Element).closest("nav a, nav button") && menu.current?.close()}>
+          <button type="button" className="menu-close" onClick={() => menu.current?.close()}>
+            Close
+          </button>
+          <nav aria-label="Mobile">
+            {stops.map(({ name }) => (
+              <StopLink key={name} stop={name} current={isCurrent(name) ? "page" : undefined} />
+            ))}
+          </nav>
+        </dialog>
+      </div>
+    </Frame>
   );
 }

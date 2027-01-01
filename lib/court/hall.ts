@@ -140,9 +140,11 @@ export function createGrass(count: number): THREE.InstancedMesh {
   return grass;
 }
 
-export function createGoal(): THREE.Group {
+/** `side` is 1 for the goal at the far end of the home view, -1 for the other. */
+export function createGoal(side: 1 | -1): THREE.Group {
   const goal = new THREE.Group();
-  goal.position.x = 20;
+  goal.position.x = 20 * side;
+  if (side < 0) goal.rotation.y = Math.PI;
   const postMaterial = standard(0xf5f6f2, 0.3);
   const post = (length: number, x: number, y: number, z: number, rx = 0, rz = 0) => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, length, 16), postMaterial);
@@ -173,13 +175,15 @@ export function createGoal(): THREE.Group {
   return goal;
 }
 
-/** Walls, perimeter boards, roof steel and floodlights. */
-export function createHall(glow: THREE.Texture): THREE.Group {
-  const hall = new THREE.Group();
+/** Walls, perimeter boards, roof steel and floodlights. The roof is separate so it can be lifted off for views from above. */
+export function createHall(glow: THREE.Texture): { walls: THREE.Group; roof: THREE.Group } {
+  const walls = new THREE.Group();
+  const roof = new THREE.Group();
+  let target = walls;
   const box = (w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
     mesh.position.set(x, y, z);
-    hall.add(mesh);
+    target.add(mesh);
     return mesh;
   };
   const halo = (x: number, y: number, z: number, w: number, h: number, opacity: number) => {
@@ -188,26 +192,27 @@ export function createHall(glow: THREE.Texture): THREE.Group {
     );
     sprite.scale.set(w, h, 1);
     sprite.position.set(x, y, z);
-    hall.add(sprite);
+    target.add(sprite);
   };
 
   box(52, 11, 35, standard(0x2b382e, 0.9, { side: THREE.BackSide }), 0, 5.4, 0).receiveShadow = true;
 
   const board = standard(0x1b241d, 0.5);
   const trim = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.9, 0.12) });
-  const sides = [[44, 0.08, 0, -11.6], [44, 0.08, 0, 11.6], [0.08, 23.2, 22.4, 0]];
+  const sides = [[44, 0.08, 0, -11.6], [44, 0.08, 0, 11.6], [0.08, 23.2, 22.4, 0], [0.08, 23.2, -22.4, 0]];
   for (const [w, d, x, z] of sides) {
     box(w, 1, d, board, x, 0.5, z);
     box(w, 0.035, d + 0.02, trim, x, 1.02, z);
   }
 
+  target = roof;
   const ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 11, 0.1), standard(0x263129, 0.7), 104);
   const at = new THREE.Matrix4();
   for (let i = 0; i < 104; i++) ribs.setMatrixAt(i, at.makeTranslation(-25.5 + (i >> 1), 5.5, i % 2 ? -17.4 : 17.4));
-  hall.add(ribs);
+  roof.add(ribs);
 
   const steel = standard(0x39443b, 0.5, { metalness: 0.4 });
-  for (let x = 0; x <= 24; x += 6) {
+  for (let x = -24; x <= 24; x += 6) {
     box(0.14, 0.14, 35, steel, x, 9.9, 0);
     box(0.1, 0.1, 35, steel, x, 9.1, 0);
     for (let j = 0; j < 18; j++) box(0.06, 1.15, 0.06, steel, x, 9.5, -16.5 + j * 1.94).rotation.x = j % 2 ? 0.75 : -0.75;
@@ -224,24 +229,25 @@ export function createHall(glow: THREE.Texture): THREE.Group {
   const beam = new THREE.MeshBasicMaterial({
     map: beamFade, transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   });
-  for (const x of [0, 8, 16]) {
+  for (const x of [-16, -8, 0, 8, 16]) {
     for (const z of [-7, 7]) {
       box(1.9, 0.14, 0.8, steel, x, 8.72, z);
       box(1.7, 0.05, 0.62, lamp, x, 8.62, z);
       halo(x, 8.5, z, 5.5, 4, 0.5);
       const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 3.4, 8.4, 32, 1, true), beam);
       cone.position.set(x, 4.4, z);
-      hall.add(cone);
+      roof.add(cone);
     }
   }
 
+  target = walls;
   // Floodlight banks on the far wall backlight the opening shot.
   for (const z of [-8.6, 8.6]) {
     box(0.2, 2.3, 4.2, steel, 25.7, 5.1, z);
     for (let i = 0; i < 8; i++) box(0.1, 0.8, 0.78, lamp, 25.55, 4.6 + (i >> 2) * 1.05, z - 1.5 + (i % 4));
     halo(25, 5.1, z, 19, 13, 0.75);
   }
-  return hall;
+  return { walls, roof };
 }
 
 export function createDust(glow: THREE.Texture): THREE.Points {

@@ -1,7 +1,32 @@
 export const siteName = "Five Finger Futsal";
 
-/** Every stop on the site, in order. Only Home is built so far. */
-export const stops = ["Home", "About Us", "Facilities", "Pricing", "Book", "Gallery", "Why Us", "Contact"] as const;
-export type Stop = (typeof stops)[number];
+/** Every stop on the site, in order. A stop without an address isn't built yet. */
+export const stops = [
+  { name: "Home", href: "/" },
+  { name: "About Us" },
+  { name: "Facilities" },
+  { name: "Pricing" },
+  { name: "Book", href: "/book" },
+  { name: "Gallery" },
+  { name: "Why Us" },
+  { name: "Contact" },
+] as const satisfies { name: string; href?: string }[];
 
-export const headerStops: Stop[] = ["Home", "About Us", "Facilities", "Pricing", "Gallery", "Contact"];
+export type StopName = (typeof stops)[number]["name"];
+
+export const stopHref = (name: StopName): string | undefined => {
+  const stop: { name: string; href?: string } | undefined = stops.find((s) => s.name === name);
+  return stop?.href;
+};
+
+export const headerStops: StopName[] = ["Home", "About Us", "Facilities", "Pricing", "Gallery", "Contact"];
+
+export const facility = {
+  /** Opening and closing hour, 24-hour clock. TODO: replace with the real hours. */
+  opens: 6,
+  closes: 22,
+  /** WhatsApp number with country code, digits only, for example "9779800000000". Booking requests are off while this is empty. */
+  whatsapp: "",
+  /** Hours already taken, by date: { "2027-01-15": [18, 19] } marks 18:00 to 20:00 as booked. */
+  booked: {} as Record<string, number[]>,
+};

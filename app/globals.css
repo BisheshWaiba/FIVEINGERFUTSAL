@@ -12,10 +12,14 @@
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.5 var(--font-archivo), Arial, sans-serif; }
 p, h1 { margin: 0; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+[hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
 
 .screen { position: relative; height: 100svh; min-height: 640px; overflow: hidden; }
+.screen[data-view="book"] { min-height: 760px; }
 
 /* 3D court */
 .court, .court-canvas, .court canvas, .court img, .shade { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -34,21 +38,21 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .top { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px var(--gutter); }
 .logo { display: flex; align-items: center; gap: 12px; padding: 6px 0; text-align: left; font-size: 15px; font-weight: 900; font-stretch: 125%; line-height: 1.05; text-transform: uppercase; white-space: nowrap; }
 .links { display: flex; gap: 6px; }
-.links button { min-height: 44px; padding: 0 14px; font-size: 15px; font-weight: 600; transition: color 0.2s; }
-.links button:hover, .links [aria-current], .menu [aria-current] { color: var(--lime); }
+.links > * { min-height: 44px; display: flex; align-items: center; padding: 0 14px; font-size: 15px; font-weight: 600; transition: color 0.2s; }
+.links > :hover, .links [aria-current], .menu [aria-current] { color: var(--lime); }
 .top-actions { display: flex; gap: 10px; }
 .menu-button { display: none; place-items: center; width: 48px; height: 48px; background: rgb(16 20 17 / 0.7); border: 1px solid rgb(245 246 242 / 0.35); }
 
 /* Buttons */
-.button { min-height: 56px; padding: 0 30px; background: var(--lime); border: 1px solid var(--lime); color: var(--bg); font-weight: 800; font-stretch: 112%; text-transform: uppercase; white-space: nowrap; transition: transform 0.25s, background 0.25s, color 0.25s, border-color 0.25s; }
+.button { min-height: 56px; display: inline-flex; align-items: center; justify-content: center; padding: 0 30px; background: var(--lime); border: 1px solid var(--lime); color: var(--bg); font-weight: 800; font-stretch: 112%; text-transform: uppercase; white-space: nowrap; transition: transform 0.25s, background 0.25s, color 0.25s, border-color 0.25s; }
 .button-small { min-height: 48px; padding: 0 20px; font-size: 14px; font-stretch: 100%; }
 .button-outline { padding: 0 26px; background: rgb(16 20 17 / 0.45); border-color: rgb(245 246 242 / 0.55); color: var(--text); font-weight: 700; }
 .button:hover { transform: translateY(-3px); background: var(--text); border-color: var(--text); color: var(--bg); }
 .button:active { transform: none; }
 
-/* Hero */
-.hero { position: absolute; z-index: 2; inset: 104px var(--gutter) 112px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 22px; pointer-events: none; }
-.hero button { pointer-events: auto; }
+/* Text panel beside the court */
+.panel { position: absolute; z-index: 2; inset: 104px var(--gutter) 112px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 22px; pointer-events: none; }
+.panel > * { pointer-events: auto; }
 .label { color: var(--lime); font-size: 14px; font-weight: 700; text-transform: uppercase; }
 .headline { font-size: clamp(33px, 4.9vw, 88px); font-weight: 900; font-stretch: 125%; line-height: 0.94; letter-spacing: -0.025em; text-transform: uppercase; }
 .line { display: block; overflow: hidden; padding: 0.05em 0; white-space: nowrap; }
@@ -67,15 +71,59 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Bottom bar */
 .bottom { position: absolute; inset: auto 0 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 12px var(--gutter) 16px; }
 .stops { flex: 1; max-width: 640px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
-.stops button { min-height: 44px; display: flex; flex-direction: column; text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); transition: color 0.2s; }
-.stops button::before { content: ""; height: 3px; margin-bottom: 7px; background: rgb(245 246 242 / 0.3); transition: background 0.3s; }
-.stops button:hover, .stops [aria-current] { color: var(--text); }
-.stops button:hover::before { background: var(--text); }
-.stops [aria-current]::before { background: var(--lime); }
+.stops a, .stops button { width: 100%; min-height: 44px; display: flex; flex-direction: column; text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); transition: color 0.2s; }
+.stops a::before, .stops button::before { content: ""; flex: none; height: 3px; margin-bottom: 7px; background: rgb(245 246 242 / 0.3); transition: background 0.3s; }
+.stops :is(a, button):hover, .stops [aria-current] { color: var(--text); }
+.stops [data-passed="true"] > ::before { background: var(--lime); }
+.stops :is(a, button):hover::before { background: var(--text); }
+.marker { transition: transform 1.8s var(--ease); }
+.screen[data-view="book"] .marker { transform: translateY(13px) rotate(-90deg); }
 .next { min-height: 48px; padding: 0 20px; display: flex; align-items: center; gap: 12px; background: rgb(32 41 32 / 0.92); font-weight: 700; white-space: nowrap; transition: background 0.25s; }
 .next:hover { background: #34423a; }
 .next svg { transition: transform 0.25s; }
 .next:hover svg { transform: translateY(3px); }
+
+/* Booking */
+.screen[data-view="book"] .top-actions .button { visibility: hidden; }
+.booking { right: auto; width: 400px; gap: 16px; }
+.booking .headline { font-size: clamp(30px, 3.3vw, 48px); }
+.booking-form { position: relative; width: 100%; display: flex; flex-direction: column; gap: 16px; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.days button { min-height: 58px; background: rgb(32 41 32 / 0.92); border: 1px solid rgb(245 246 242 / 0.2); font-size: 20px; font-weight: 800; line-height: 1.1; transition: background 0.2s; }
+.days button:hover:enabled { background: #34423a; }
+.days [aria-pressed="true"], .days [aria-pressed="true"]:hover:enabled { background: var(--lime); border-color: var(--lime); color: var(--bg); }
+.days small { display: block; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pickers { position: relative; z-index: 2; }
+.picker-button { width: 100%; min-height: 64px; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; text-align: left; background: rgb(32 41 32 / 0.95); border: 2px solid rgb(245 246 242 / 0.35); font-size: 22px; font-weight: 800; font-stretch: 112%; line-height: 1.15; transition: border-color 0.2s; }
+.picker-button:hover, .picker-button[aria-expanded="true"] { border-color: var(--lime); }
+.picker-button small { display: block; color: #c5ccc5; font-size: 14px; font-weight: 400; font-stretch: 100%; line-height: 1.5; }
+.picker-button svg { flex: none; transition: transform 0.25s; }
+.picker-button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.times { position: absolute; inset: 72px 0 auto; max-height: 246px; overflow-y: auto; overscroll-behavior: contain; padding: 10px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; background: var(--card); border: 1px solid rgb(184 255 56 / 0.45); box-shadow: 0 18px 40px rgb(0 0 0 / 0.6); }
+.times button { min-height: 50px; background: var(--bg); font-weight: 700; }
+.times button:hover:enabled { background: #34423a; }
+.times button:disabled { background: none; color: #a6aea7; cursor: not-allowed; }
+.times [data-state="booked"] { text-decoration: line-through; }
+.times [aria-pressed="true"], .times [aria-pressed="true"]:hover:enabled { background: var(--lime); color: var(--bg); }
+.booking label { display: block; font-size: 14px; font-weight: 600; }
+.booking input { display: block; width: 100%; min-height: 48px; margin-top: 6px; padding: 0 12px; background: rgb(32 41 32 / 0.92); border: 1px solid rgb(245 246 242 / 0.45); border-radius: 0; font-size: 16px; font-weight: 500; }
+.booking input:focus { outline: 2px solid var(--lime); outline-offset: 0; }
+.booking input[aria-invalid="true"], .picker-button[data-invalid="true"] { border-color: #ffb13d; }
+.booking .button { padding: 6px 16px; font-stretch: 100%; text-transform: none; }
+.form-message { min-height: 42px; color: var(--muted); font-size: 14px; }
+.form-message[data-active="true"] { color: var(--lime); font-weight: 600; }
+
+/* Hour labels the 3D court places over its zones */
+.court-times { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.court-times > div { position: absolute; top: 0; left: 0; opacity: 0; display: flex; align-items: center; line-height: 1.1; white-space: nowrap; transition: opacity 0.3s; }
+.court-times > div > div { width: 100%; text-align: center; }
+.court-times [data-half="true"] > div { padding-left: 50%; }
+.court-times b { display: block; font-size: clamp(14px, 1.7vw, 24px); font-weight: 800; font-stretch: 112%; }
+.court-times span { font-size: 13px; font-weight: 600; }
+.court-times [data-state="yours"] { color: var(--bg); }
+.court-times [data-state="booked"], .court-times [data-state="past"] { color: #a6aea7; }
+.court-times [data-state="booked"] b { text-decoration: line-through; }
 
 /* "Coming soon" message */
 .notice { position: absolute; z-index: 4; left: 50%; bottom: 96px; padding: 14px 22px; background: var(--text); color: var(--bg); font-weight: 700; white-space: nowrap; opacity: 0; transform: translate(-50%, 12px); transition: opacity 0.25s, transform 0.35s var(--ease); pointer-events: none; }
@@ -86,13 +134,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .menu[open] { display: flex; flex-direction: column; animation: menu-in 0.45s var(--ease); }
 .menu-close { align-self: flex-end; min-height: 48px; padding: 0 18px; border: 1px solid rgb(245 246 242 / 0.4); font-weight: 700; }
 .menu nav { margin: auto 0; display: flex; flex-direction: column; }
-.menu nav button { padding: 13px 0; text-align: left; font-size: 30px; font-weight: 900; font-stretch: 125%; line-height: 0.94; letter-spacing: -0.025em; text-transform: uppercase; }
+.menu nav :is(a, button) { padding: 13px 0; text-align: left; font-size: 30px; font-weight: 900; font-stretch: 125%; line-height: 0.94; letter-spacing: -0.025em; text-transform: uppercase; }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-24px); } }
 
 @media (max-width: 1100px) {
   .links, .stops span { display: none; }
-  .stops button { justify-content: center; }
-  .stops button::before { margin: 0; }
+  .stops :is(a, button) { justify-content: center; }
+  .stops :is(a, button)::before { margin: 0; }
   .menu-button { display: grid; }
 }
 
@@ -104,11 +152,25 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .button-small { padding: 0 14px; }
   .shade { background: linear-gradient(180deg, rgb(10 14 11 / 0.78) 0, transparent 150px), linear-gradient(0deg, rgb(10 14 11 / 0.97) 0, rgb(10 14 11 / 0.95) 50%, transparent 64%); }
   .headline { font-size: clamp(25px, 8.6vw, 88px); }
-  .hero { inset: auto 0 72px; padding: 0 20px 16px; gap: 16px; }
+  .panel { inset: auto 0 72px; padding: 0 20px 16px; gap: 16px; }
+  .screen[data-view="book"] { min-height: 800px; }
+  .booking { width: auto; align-items: stretch; }
+  .booking .headline { font-size: min(6.6vw, 40px); }
+  .booking .line { display: inline-block; }
+  .times { inset: auto 0 72px; }
+  .court-times span { display: none; }
+  .court-times b { font-size: clamp(13px, 2.2vw, 24px); }
   .minimap { display: none; }
   .notice { top: 96px; bottom: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+@media (max-width: 380px) {
+  .logo, .top-actions { gap: 8px; }
+  .logo svg { width: 30px; height: 30px; }
+  .logo span { font-size: 12px; }
+  .top .button-small { padding: 0 12px; }
 }
