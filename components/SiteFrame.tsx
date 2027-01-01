@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { Court } from "@/lib/court/scene";
+import type { Court, View } from "@/lib/court/scene";
 import { headerStops, siteName, stopHref, stops, type StopName } from "@/lib/site";
 import { CourtCanvas } from "./CourtCanvas";
 
@@ -13,6 +13,9 @@ type FrameValue = {
   labelLayer: HTMLElement | null;
   notify: (message: string) => void;
 };
+
+/** Where the camera goes for each page. */
+const VIEWS: Record<string, View> = { "/facilities": "facilities", "/book": "book" };
 
 const Frame = createContext<FrameValue>({ court: null, labelLayer: null, notify: () => {} });
 
@@ -40,7 +43,7 @@ export function StopLink({ stop, className, children = stop, current, label }: S
 /** Everything that stays on screen between stops: the court, header, bottom bar and menu. */
 export function SiteFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const view = pathname === "/book" ? "book" : "home";
+  const view = VIEWS[pathname] ?? "home";
   const menu = useRef<HTMLDialogElement>(null);
   const [court, setCourt] = useState<Court | null>(null);
   const [labelLayer, setLabelLayer] = useState<HTMLElement | null>(null);
@@ -68,7 +71,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
       <div className="screen" data-view={view}>
         <CourtCanvas view={view} onCourt={setCourt} />
         <div className="shade" />
-        <div ref={setLabelLayer} className="court-times" aria-hidden="true" />
+        <div ref={setLabelLayer} className="court-labels" aria-hidden="true" />
 
         <header className="top">
           <Link href="/" className="logo" aria-label={`${siteName}, home`}>

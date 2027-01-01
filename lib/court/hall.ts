@@ -5,10 +5,10 @@ import * as THREE from "three";
 export const LIME = 0xb8ff38;
 const LINE = 0.09;
 
-const standard = (color: number, roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
+export const standard = (color: number, roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness, envMapIntensity: 0.35, ...extra });
 
-function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+export function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = Object.assign(document.createElement("canvas"), { width, height });
   draw(canvas.getContext("2d")!);
   const texture = new THREE.CanvasTexture(canvas);

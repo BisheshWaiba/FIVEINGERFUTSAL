@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Court, View } from "@/lib/court/scene";
-import { facility } from "@/lib/site";
+import { facility, features } from "@/lib/site";
 
 type Props = { view: View; onCourt: (court: Court | null) => void };
 
@@ -29,13 +29,15 @@ export function CourtCanvas({ view, onCourt }: Props) {
       setState("still");
     };
 
-    import("@/lib/court/scene")
-      .then(({ createCourt }) => {
+    // The signs in the hall are drawn with the site font, so wait for it.
+    Promise.all([import("@/lib/court/scene"), document.fonts.ready])
+      .then(([{ createCourt }]) => {
         if (cancelled) return;
         el.append(canvas);
         court = createCourt(canvas, {
           view: firstView.current,
           hours: facility.closes - facility.opens,
+          features: features.map((feature) => feature.id),
           onReady: () => setState("live"),
           onLost: fallBack,
         });

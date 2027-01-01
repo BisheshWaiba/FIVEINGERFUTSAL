@@ -1,56 +1,76 @@
 import * as THREE from "three";
+import type { FeatureId } from "../site";
 import { BALL_RADIUS, createBall, dropHeight } from "./ball";
+import { createBuilding, FEATURE_SPOTS } from "./building";
 import { LIME, createDust, createGlowTexture, createGoal, createGrass, createHall, createPitch, createReflections } from "./hall";
 import { ZoneGrid, type Zone } from "./zones";
 
-export type View = "home" | "book";
+export type View = "home" | "facilities" | "book";
 
 export type Court = {
   /** Flies the camera to another stop. */
   goTo: (view: View) => void;
+  /** At the facilities stop, walks over to one feature, or back to the whole hall. */
+  focusOn: (feature: FeatureId | null) => void;
+  /** HTML tags to keep over the features while the whole hall is in view. */
+  setTags: (tags: Map<FeatureId, HTMLElement>) => void;
   setZones: (zones: Zone[]) => void;
   /** HTML labels to keep over the booking zones, one per hour. Pass an empty list to let go of them. */
   setLabels: (labels: HTMLElement[]) => void;
   destroy: () => void;
 };
 
-type Options = { view: View; hours: number; onReady: () => void; onLost: () => void };
+type Options = { view: View; hours: number; features: FeatureId[]; onReady: () => void; onLost: () => void };
 
-/** `shift` slides the picture, as a share of the screen, to leave room for the text. `sway` is the idle drift in metres. */
-type Shot = { eye: THREE.Vector3; look: THREE.Vector3; fov: number; shiftX: number; shiftY: number; sway: number };
+/** `shift` slides the picture, as a share of the screen, to leave room for the text. `sway` is the idle drift in metres. `lights` is where the ceiling lights hang. `atDoors` moves the accent light from the ball (0) to the far doors (1). */
+type Shot = { eye: THREE.Vector3; look: THREE.Vector3; fov: number; shiftX: number; shiftY: number; sway: number; lights: THREE.Vector3[]; atDoors: number };
 
-const shot = (eye: number[], look: number[], fov: number, shiftX: number, shiftY: number, sway: number): Shot => ({
+const shot = (eye: number[], look: number[], fov: number, shiftX: number, shiftY: number, sway: number, lights: THREE.Vector3[]): Shot => ({
   eye: new THREE.Vector3(...eye),
   look: new THREE.Vector3(...look),
   fov,
   shiftX,
   shiftY,
   sway,
+  lights,
+  atDoors: lights === LIGHTS.facilities ? 1 : 0,
 });
+
+const hang = (...places: [x: number, z: number][]) => places.map(([x, z]) => new THREE.Vector3(x, 10, z));
+/** Three lights each, so the shaders never have to be rebuilt between stops. */
+const LIGHTS: Record<View, THREE.Vector3[]> = {
+  home: hang([0, 0], [13, -5], [13, 5]),
+  facilities: hang([-13, -3], [0, 5], [11, 0]),
+  book: hang([0, 0], [13, 0], [-13, 0]),
+};
+
+const ACCENT = {
+  ball: { position: new THREE.Vector3(0.5, 0.35, 0.4), color: new THREE.Color(LIME), intensity: 0.9, reach: 3, decay: 2 },
+  doors: { position: new THREE.Vector3(-20.5, 5, -1), color: new THREE.Color(0xf2ffe2), intensity: 90, reach: 16, decay: 1.6 },
+};
 
 const SHOTS: Record<View, { wide: Shot; phone: Shot }> = {
   home: {
-    wide: shot([-0.7, 0.15, -0.175], [0.35, 0.2, -0.175], 37, -0.085, 0, 0.05),
-    phone: shot([-1.04, 0.138, -0.03], [0.35, 0.19, -0.03], 37, 0, 0.32, 0.05),
+    wide: shot([-0.7, 0.15, -0.175], [0.35, 0.2, -0.175], 37, -0.085, 0, 0.05, LIGHTS.home),
+    phone: shot([-1.04, 0.138, -0.03], [0.35, 0.19, -0.03], 37, 0, 0.32, 0.05, LIGHTS.home),
+  },
+  facilities: {
+    wide: shot([20.5, 6.6, -2.5], [-9, 1.6, -2.5], 52, 0, 0, 0.25, LIGHTS.facilities),
+    phone: shot([20.5, 6.6, -2.5], [-9, 1.6, 0.4], 74, 0, 0.26, 0.25, LIGHTS.facilities),
   },
   book: {
-    wide: shot([0, 54, 27], [0, 0, 0.8], 40, 0, 0, 0.3),
-    phone: shot([0, 124, 61], [0, 0, 0.8], 40, 0, 0.29, 0.3),
+    wide: shot([0, 54, 27], [0, 0, 0.8], 40, 0, 0, 0.3, LIGHTS.book),
+    phone: shot([0, 124, 61], [0, 0, 0.8], 40, 0, 0.29, 0.3, LIGHTS.book),
   },
 };
-/** Wide screens: pixels kept clear for the booking form (gutter, form and gap in globals.css) and at the right edge. */
+/** Wide screens: pixels kept clear for the panel (gutter, panel and gap in globals.css) and at the right edge. */
 const FORM_WIDTH = 64 + 400 + 16;
 const EDGE = 16;
+/** How far to either side the hall view must reach, as a share of the distance ahead. */
+const HALL_REACH = 0.42;
 /** How wide the court and its goals look from the booking camera, in screen heights. */
 const COURT_SPAN = 1.1;
 const PHONE_ASPECT = 390 / 844;
-
-/** Ceiling lights, spread out when seen from above so the whole court is lit. */
-const SPOTS = [
-  { home: [0, 0], book: [0, 0] },
-  { home: [13, -5], book: [13, 0] },
-  { home: [13, 5], book: [-13, 0] },
-];
 
 /** Keep in step with the phone layout in globals.css. */
 const PHONE_LAYOUT = "(max-width: 819px), (max-aspect-ratio: 1/1)";
@@ -63,7 +83,7 @@ const { lerp, clamp } = THREE.MathUtils;
 const smooth = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Starts the court on `canvas`. */
-export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours, onReady, onLost }: Options): Court {
+export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours, features, onReady, onLost }: Options): Court {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const phone = matchMedia(PHONE_LAYOUT);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -90,11 +110,12 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
   const smallScreen = Math.min(innerWidth, innerHeight) < 600;
   const grass = createGrass(smallScreen ? 30000 : 52000);
   const { walls, roof } = createHall(glow);
+  const building = createBuilding(features);
   const zones = new ZoneGrid(hours);
-  scene.add(createPitch(), grass, createGoal(1), createGoal(-1), walls, roof, dust, ball, contactShadow, zones.group);
+  scene.add(createPitch(), grass, createGoal(1), createGoal(-1), walls, roof, building, dust, ball, contactShadow, zones.group);
 
   scene.add(new THREE.HemisphereLight(0xdfeedd, 0x14301a, 0.55));
-  const spots = SPOTS.map(() => new THREE.SpotLight(0xf2ffe2, 260, 32, 0.95, 0.7, 2));
+  const spots = LIGHTS.home.map(() => new THREE.SpotLight(0xf2ffe2, 260, 32, 0.95, 0.7, 2));
   for (const spot of spots) scene.add(spot, spot.target);
   const key = new THREE.DirectionalLight(0xfbffe9, 1.5);
   key.position.set(-0.6, 4, -2.2);
@@ -104,9 +125,9 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
   key.shadow.radius = 5;
   Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.1, far: 12 });
   scene.add(key);
-  const rim = new THREE.PointLight(LIME, 0.9, 3, 2);
-  rim.position.set(0.5, 0.35, 0.4);
-  scene.add(rim);
+  // One accent light does two jobs: a second one would slow every page down.
+  const accent = new THREE.PointLight();
+  scene.add(accent);
 
   const camera = new THREE.PerspectiveCamera(37, 1, 0.02, 260);
   const pointer = { x: 0, y: 0, easedX: 0, easedY: 0 };
@@ -121,7 +142,9 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
   let running = false;
   let stopped = false;
   let labels: HTMLElement[] = [];
+  let tags = new Map<FeatureId, HTMLElement>();
   let view = firstView;
+  let focus: FeatureId | null = null;
 
   /** Where the camera should rest at the current stop and screen shape. */
   const restingShot = (): Shot => {
@@ -130,14 +153,22 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     const room = Math.max(200, width - FORM_WIDTH - EDGE);
     const back = phone.matches ? clamp((PHONE_ASPECT * height) / width, 0.45, 1.3) : Math.max(1, (COURT_SPAN * height) / room);
     const shiftX = phone.matches ? 0 : 0.5 - (FORM_WIDTH + room / 2) / width;
+    if (view === "facilities") {
+      if (!focus) {
+        if (phone.matches) return base;
+        const needed = 2 * THREE.MathUtils.radToDeg(Math.atan((HALL_REACH * height) / room));
+        return { ...base, shiftX, fov: Math.max(base.fov, needed) };
+      }
+      const spot = FEATURE_SPOTS[focus];
+      const { eye, look, fov } = phone.matches ? (spot.phone ?? { ...spot, fov: 66 }) : spot;
+      return shot(eye, look, fov, shiftX, base.shiftY, 0.12, base.lights);
+    }
     return { ...base, shiftX, eye: base.eye.clone().sub(base.look).multiplyScalar(back).add(base.look) };
   };
 
   let from = restingShot();
   let to = from;
   let current = from;
-  /** 0 at the home stop, 1 at the booking stop. */
-  let above = { from: view === "book" ? 1 : 0, to: view === "book" ? 1 : 0, now: view === "book" ? 1 : 0 };
   let progress = 1;
   let flightSeconds = 1;
   let flightLift = 0;
@@ -156,9 +187,10 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
         shiftX: lerp(from.shiftX, to.shiftX, k),
         shiftY: lerp(from.shiftY, to.shiftY, k),
         sway: lerp(from.sway, to.sway, k),
+        atDoors: lerp(from.atDoors, to.atDoors, k),
+        lights: from.lights.map((light, i) => light.clone().lerp(to.lights[i], k)),
       };
       current.eye.y += Math.sin(k * Math.PI) * flightLift;
-      above.now = lerp(above.from, above.to, k);
     }
 
     const ease = 1 - Math.exp(-dt * 3);
@@ -175,17 +207,20 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     camera.setViewOffset(width, height, current.shiftX * width, current.shiftY * height, width, height);
     camera.updateMatrixWorld();
 
-    roof.visible = !overRoof;
+    roof.visible = building.visible = !overRoof;
     dust.visible = !overRoof;
     fog.density = overRoof ? 0.002 : 0.014;
     grass.visible = camera.position.y < 1.6;
     spots.forEach((spot, i) => {
-      const { home, book } = SPOTS[i];
-      const x = lerp(home[0], book[0], above.now);
-      const z = lerp(home[1], book[1], above.now);
-      spot.position.set(x, 10, z);
-      spot.target.position.set(x, 0, z);
+      spot.position.copy(current.lights[i]);
+      spot.target.position.copy(spot.position).setY(0);
     });
+
+    accent.position.lerpVectors(ACCENT.ball.position, ACCENT.doors.position, current.atDoors);
+    accent.color.lerpColors(ACCENT.ball.color, ACCENT.doors.color, current.atDoors);
+    accent.intensity = lerp(ACCENT.ball.intensity, ACCENT.doors.intensity, current.atDoors);
+    accent.distance = lerp(ACCENT.ball.reach, ACCENT.doors.reach, current.atDoors);
+    accent.decay = lerp(ACCENT.ball.decay, ACCENT.doors.decay, current.atDoors);
 
     const lift = still ? 0 : dropHeight(elapsed - 0.25);
     ball.position.y = BALL_RADIUS + lift;
@@ -200,6 +235,15 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
       zones.placeLabels(labels, camera, width, height);
       const opacity = view === "book" && progress > 0.8 ? "1" : "0";
       for (const label of labels) label.style.opacity = opacity;
+    }
+
+    const showTags = view === "facilities" && !focus && progress > 0.8 && !phone.matches;
+    for (const [id, tag] of tags) {
+      const at = new THREE.Vector3(...FEATURE_SPOTS[id].tag).project(camera);
+      const x = ((at.x + 1) / 2) * width;
+      const y = ((1 - at.y) / 2) * height;
+      tag.style.transform = `translate(${x}px, ${y}px)`;
+      tag.style.visibility = showTags && at.z < 1 && x > FORM_WIDTH + 16 && x < width - 120 ? "visible" : "hidden";
     }
 
     renderer.render(scene, camera);
@@ -266,25 +310,36 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
       if (!stopped) onLost();
     });
 
+  /** Flies to wherever the camera should now rest. */
+  const fly = () => {
+    to = restingShot();
+    if (!running || reduced.matches) {
+      current = to;
+      progress = 1;
+      refresh();
+      return;
+    }
+    from = current;
+    const distance = from.eye.distanceTo(to.eye);
+    flightSeconds = Math.min(2.4, 1.3 + distance * 0.03);
+    flightLift = Math.min(3, distance * 0.08);
+    progress = 0;
+  };
+
   return {
     goTo(next) {
       if (next === view) return;
       view = next;
-      to = restingShot();
-      const target = next === "book" ? 1 : 0;
-      if (!running || reduced.matches) {
-        current = to;
-        progress = 1;
-        above = { from: target, to: target, now: target };
-        refresh();
-        return;
-      }
-      from = current;
-      above = { from: above.now, to: target, now: above.now };
-      const distance = from.eye.distanceTo(to.eye);
-      flightSeconds = Math.min(2.4, 1.3 + distance * 0.03);
-      flightLift = Math.min(3, distance * 0.08);
-      progress = 0;
+      fly();
+    },
+    focusOn(next) {
+      if (next === focus) return;
+      focus = next;
+      if (view === "facilities") fly();
+    },
+    setTags(next) {
+      tags = next;
+      refresh();
     },
     setZones(next) {
       zones.set(next);
