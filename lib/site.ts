@@ -3,7 +3,7 @@ export const siteName = "Five Finger Futsal";
 /** Every stop on the site, in order. A stop without an address isn't built yet. */
 export const stops = [
   { name: "Home", href: "/" },
-  { name: "About Us" },
+  { name: "About Us", href: "/about" },
   { name: "Facilities", href: "/facilities" },
   { name: "Pricing", href: "/pricing" },
   { name: "Book", href: "/book" },
@@ -20,6 +20,18 @@ export const stopHref = (name: StopName): string | undefined => {
 };
 
 export const headerStops: StopName[] = ["Home", "About Us", "Facilities", "Pricing", "Gallery", "Contact"];
+
+export const about = {
+  intro: "A court made for quick feet and close matches. Walk in with your team, play under lights, stay for the talk afterwards.",
+  /** Your own story in two or three sentences: when you opened, who plays here. Hidden while empty. */
+  story: "",
+  /** TODO: fill in the real values. Opening hours are added from `facility` below. While any is empty the page says the details are a preview. */
+  facts: [
+    { label: "Courts", value: "" },
+    { label: "Court size", value: "" },
+    { label: "Turf type", value: "" },
+  ],
+};
 
 export type FeatureId = "turf" | "lights" | "changing" | "parking" | "seats" | "refreshments";
 

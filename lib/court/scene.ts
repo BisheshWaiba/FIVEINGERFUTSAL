@@ -6,7 +6,7 @@ import { createGoal } from "./goal";
 import { LIME, createDust, createGlowTexture, createGrass, createHall, createPitch, createReflections } from "./hall";
 import { ZoneGrid, type Zone } from "./zones";
 
-export type View = "home" | "facilities" | "pricing" | "book" | "gallery" | "why";
+export type View = "home" | "about" | "facilities" | "pricing" | "book" | "gallery" | "why";
 
 export type Court = {
   /** Flies the camera to another stop. */
@@ -25,8 +25,8 @@ export type Court = {
 
 type Options = { view: View; hours: number; features: FeatureId[]; onReady: () => void; onLost: () => void };
 
-/** `shift` slides the picture, as a share of the screen, to leave room for the text. `sway` is the idle drift in metres. `lights` is where the ceiling lights hang. `atDoors` moves the accent light from the ball (0) to the far doors (1). */
-type Shot = { eye: THREE.Vector3; look: THREE.Vector3; fov: number; shiftX: number; shiftY: number; sway: number; lights: THREE.Vector3[]; atDoors: number };
+/** `shift` slides the picture, as a share of the screen, to leave room for the text. `sway` is the idle drift in metres. `lights` is where the ceiling lights hang. `atDoors` moves the accent light from the ball (0) to the far doors (1). `roofLift` is how many metres the roof hovers above its place. */
+type Shot = { eye: THREE.Vector3; look: THREE.Vector3; fov: number; shiftX: number; shiftY: number; sway: number; lights: THREE.Vector3[]; atDoors: number; roofLift: number };
 
 const shot = (eye: number[], look: number[], fov: number, shiftX: number, shiftY: number, sway: number, lights: THREE.Vector3[]): Shot => ({
   eye: new THREE.Vector3(...eye),
@@ -37,12 +37,14 @@ const shot = (eye: number[], look: number[], fov: number, shiftX: number, shiftY
   sway,
   lights,
   atDoors: lights === LIGHTS.facilities ? 1 : 0,
+  roofLift: lights === LIGHTS.about ? 11 : 0,
 });
 
 const hang = (...places: [x: number, z: number][]) => places.map(([x, z]) => new THREE.Vector3(x, 10, z));
 /** Three lights each, so the shaders never have to be rebuilt between stops. */
 const LIGHTS: Record<View, THREE.Vector3[]> = {
   home: hang([0, 0], [13, -5], [13, 5]),
+  about: hang([0, 3], [14, 3], [-14, 3]),
   facilities: hang([-13, -3], [0, 5], [11, 0]),
   pricing: hang([0, 0], [13, -5], [13, 5]),
   book: hang([0, 0], [13, 0], [-13, 0]),
@@ -64,6 +66,10 @@ const SHOTS: Record<View, { wide: Shot; phone: Shot }> = {
   home: {
     wide: shot([-0.7, 0.15, -0.175], [0.35, 0.2, -0.175], 37, -0.085, 0, 0.05, LIGHTS.home),
     phone: shot([-1.04, 0.138, -0.03], [0.35, 0.19, -0.03], 37, 0, 0.32, 0.05, LIGHTS.home),
+  },
+  about: {
+    wide: shot([-31, 29, -38], [1, 1, 1], 46, 0, 0.02, 1.2, LIGHTS.about),
+    phone: shot([-31, 29, -38], [1, 1, 1], 46, 0, 0.25, 1.2, LIGHTS.about),
   },
   facilities: {
     wide: shot([20.5, 6.6, -2.5], [-9, 1.6, -2.5], 52, 0, 0, 0.25, LIGHTS.facilities),
@@ -93,6 +99,8 @@ const EDGE = 16;
 const HALL_REACH = 0.42;
 /** How wide the court and its goals look from the booking camera, in screen heights. */
 const COURT_SPAN = 1.1;
+/** The same for the whole hall seen from outside. */
+const HALL_SPAN = 1.26;
 /** From the ball to the light that casts its shadow. */
 const KEY_OFFSET = new THREE.Vector3(-0.6, 4, -2.2);
 const PHONE_ASPECT = 390 / 844;
@@ -133,11 +141,11 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
   const dust = createDust(glow);
   const smallScreen = Math.min(innerWidth, innerHeight) < 600;
   const grass = createGrass(smallScreen ? 30000 : 52000);
-  const { walls, roof } = createHall(glow);
+  const { walls, ribs, roof } = createHall(glow);
   const building = createBuilding(features);
   const farGoal = createGoal(1);
   const zones = new ZoneGrid(hours);
-  scene.add(createPitch(), grass, farGoal.group, createGoal(-1).group, walls, roof, building.group, dust, ball, contactShadow, zones.group);
+  scene.add(createPitch(), grass, farGoal.group, createGoal(-1).group, walls, ribs, roof, building.group, dust, ball, contactShadow, zones.group);
 
   scene.add(new THREE.HemisphereLight(0xdfeedd, 0x14301a, 0.55));
   const spots = LIGHTS.home.map(() => new THREE.SpotLight(0xf2ffe2, 260, 32, 0.95, 0.7, 2));
@@ -185,6 +193,10 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     const back = phone.matches ? clamp((PHONE_ASPECT * height) / width, 0.45, 1.3) : Math.max(1, (COURT_SPAN * height) / room);
     const shiftX = phone.matches ? 0 : 0.5 - (FORM_WIDTH + room / 2) / width;
     if (view === "pricing") return { ...base, shiftX };
+    if (view === "about") {
+      const away = Math.max(1, (HALL_SPAN * height) / (phone.matches ? width : room));
+      return { ...base, shiftX, eye: base.eye.clone().sub(base.look).multiplyScalar(away).add(base.look) };
+    }
     if (view === "facilities") {
       if (!focus) {
         if (phone.matches) return base;
@@ -220,6 +232,7 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
         shiftY: lerp(from.shiftY, to.shiftY, k),
         sway: lerp(from.sway, to.sway, k),
         atDoors: lerp(from.atDoors, to.atDoors, k),
+        roofLift: lerp(from.roofLift, to.roofLift, k),
         lights: from.lights.map((light, i) => light.clone().lerp(to.lights[i], k)),
       };
       current.eye.y += Math.sin(k * Math.PI) * flightLift;
@@ -239,7 +252,13 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     camera.setViewOffset(width, height, current.shiftX * width, current.shiftY * height, width, height);
     camera.updateMatrixWorld();
 
-    roof.visible = building.group.visible = !overRoof;
+    // Looking steeply down, as when booking, only the court itself is shown.
+    const down = camera.position.y - current.look.y;
+    const steep = overRoof && down > 1.3 * Math.hypot(camera.position.x - current.look.x, camera.position.z - current.look.z);
+    ribs.visible = !overRoof;
+    building.group.visible = !steep;
+    roof.visible = !overRoof || (!steep && current.roofLift > 0.5);
+    roof.position.y = current.roofLift;
     dust.visible = !overRoof;
     fog.density = overRoof ? 0.002 : 0.014;
     grass.visible = camera.position.y < 1.6;

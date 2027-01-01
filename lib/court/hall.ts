@@ -140,8 +140,8 @@ export function createGrass(count: number): THREE.InstancedMesh {
   return grass;
 }
 
-/** Walls, perimeter boards, roof steel and floodlights. The roof is separate so it can be lifted off for views from above. */
-export function createHall(glow: THREE.Texture): { walls: THREE.Group; roof: THREE.Group } {
+/** Walls, perimeter boards, wall ribs, roof steel and floodlights. Roof and ribs are separate so they can be taken away for views from outside. */
+export function createHall(glow: THREE.Texture): { walls: THREE.Group; ribs: THREE.Object3D; roof: THREE.Group } {
   const walls = new THREE.Group();
   const roof = new THREE.Group();
   let target = walls;
@@ -174,7 +174,6 @@ export function createHall(glow: THREE.Texture): { walls: THREE.Group; roof: THR
   const ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 11, 0.1), standard(0x263129, 0.7), 104);
   const at = new THREE.Matrix4();
   for (let i = 0; i < 104; i++) ribs.setMatrixAt(i, at.makeTranslation(-25.5 + (i >> 1), 5.5, i % 2 ? -17.4 : 17.4));
-  roof.add(ribs);
 
   const steel = standard(0x39443b, 0.5, { metalness: 0.4 });
   for (let x = -24; x <= 24; x += 6) {
@@ -212,7 +211,7 @@ export function createHall(glow: THREE.Texture): { walls: THREE.Group; roof: THR
     for (let i = 0; i < 8; i++) box(0.1, 0.8, 0.78, lamp, 25.55, 4.6 + (i >> 2) * 1.05, z - 1.5 + (i % 4));
     halo(25, 5.1, z, 19, 13, 0.75);
   }
-  return { walls, roof };
+  return { walls, ribs, roof };
 }
 
 export function createDust(glow: THREE.Texture): THREE.Points {
