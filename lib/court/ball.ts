@@ -41,14 +41,19 @@ function paint(): { color: HTMLCanvasElement; bump: HTMLCanvasElement } {
   const bumpData = bumpCtx.createImageData(WIDTH, HEIGHT);
   const list = panels();
 
-  for (let py = 0; py < HEIGHT; py++) {
-    const theta = (py / HEIGHT) * Math.PI;
+  // Work out one mirrored eighth of the ball and reuse it for the rest.
+  const across = WIDTH / 4;
+  const down = HEIGHT / 2;
+  const edges = new Float32Array((across + 1) * (down + 1));
+  const darks = new Uint8Array(edges.length);
+  for (let row = 0; row <= down; row++) {
+    const theta = (row / HEIGHT) * Math.PI;
     const ring = Math.sin(theta);
-    const y = Math.abs(Math.cos(theta));
-    for (let px = 0; px < WIDTH; px++) {
-      const angle = (px / WIDTH) * Math.PI * 2;
-      const x = Math.abs(Math.cos(angle) * ring);
-      const z = Math.abs(Math.sin(angle) * ring);
+    const y = Math.cos(theta);
+    for (let column = 0; column <= across; column++) {
+      const angle = (column / WIDTH) * Math.PI * 2;
+      const x = Math.cos(angle) * ring;
+      const z = Math.sin(angle) * ring;
       let best = -9;
       let second = -9;
       let dark = false;
@@ -60,8 +65,19 @@ function paint(): { color: HTMLCanvasElement; bump: HTMLCanvasElement } {
           dark = p.dark;
         } else if (d > second) second = d;
       }
+      const at = row * (across + 1) + column;
+      edges[at] = (best - second) / 0.03;
+      darks[at] = dark ? 1 : 0;
+    }
+  }
 
-      const edge = (best - second) / 0.03;
+  for (let py = 0; py < HEIGHT; py++) {
+    const row = Math.min(py, HEIGHT - py);
+    for (let px = 0; px < WIDTH; px++) {
+      const half = px % (WIDTH / 2);
+      const at = row * (across + 1) + Math.min(half, WIDTH / 2 - half);
+      const edge = edges[at];
+      const dark = darks[at] === 1;
       const seam = Math.min(1, edge);
       const lime = dark && edge > 2.2 && edge < 2.9;
       const shade = seam < 0.35 ? 0.25 : 1;
@@ -103,15 +119,12 @@ export function createBall(): THREE.Mesh {
   return ball;
 }
 
-/** Height above the turf, in metres, `t` seconds after the ball is let go. */
-export function dropHeight(t: number): number {
-  const fall = 0.5;
-  const from = 1.2;
-  if (t <= 0) return from;
-  if (t < fall) return from * (1 - (t / fall) ** 2);
-  let left = t - fall;
-  let peak = 0.42;
-  let length = 0.58;
+/** Height above the turf, in metres, `t` seconds after the resting ball hops up to open the show. */
+export function hopHeight(t: number): number {
+  if (t <= 0) return 0;
+  let left = t;
+  let peak = 0.14;
+  let length = 0.46;
   while (left > length && peak > 0.004) {
     left -= length;
     peak *= 0.36;

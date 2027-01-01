@@ -24,7 +24,9 @@ a { color: inherit; text-decoration: none; }
 /* 3D court */
 .court, .court-canvas, .court canvas, .court img, .shade { position: absolute; inset: 0; width: 100%; height: 100%; }
 .court canvas { display: block; }
+/* The picture shown until the 3D is ready. Its sides are trimmed around the point the 3D camera looks at, so the two line up. */
 .court img { object-fit: cover; }
+@media (min-width: 820px) and (min-aspect-ratio: 1/1) { .court img[data-view="home"] { object-position: 58.5% 50%; } }
 .court-canvas { opacity: 0; transition: opacity 0.9s; }
 .court[data-state="live"] .court-canvas { opacity: 1; }
 .shade {

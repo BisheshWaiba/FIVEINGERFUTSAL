@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { FeatureId } from "../site";
-import { BALL_RADIUS, createBall, dropHeight, SHOT_SECONDS, shotPath } from "./ball";
+import { BALL_RADIUS, createBall, hopHeight, SHOT_SECONDS, shotPath } from "./ball";
 import { createBuilding } from "./building";
 import { createGoal } from "./goal";
 import { LIME, createDust, createGlowTexture, createGrass, createHall, createPitch, createReflections } from "./hall";
@@ -113,6 +113,7 @@ const PHONE_LAYOUT = "(max-width: 819px), (max-aspect-ratio: 1/1)";
 const MAX_PIXEL_RATIO = 1.6;
 const MIN_PIXEL_RATIO = 0.8;
 const INTRO_SECONDS = 3;
+const HOP_AFTER = 0.9;
 const ROOF_HEIGHT = 8.6;
 
 const { lerp, clamp } = THREE.MathUtils;
@@ -294,7 +295,8 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     accent.distance = lerp(ACCENT.ball.reach, ACCENT.doors.reach, current.atDoors);
     accent.decay = lerp(ACCENT.ball.decay, ACCENT.doors.decay, current.atDoors);
 
-    const lift = still ? 0 : dropHeight(elapsed - 0.25);
+    // The ball starts at rest, as in the picture shown while loading, and hops once that has faded.
+    const lift = still || firstView === "contact" ? 0 : hopHeight(elapsed - HOP_AFTER);
     ball.position.copy(ballHome);
     ball.position.y = BALL_RADIUS + lift;
     if (shotTime !== null) {
@@ -370,7 +372,7 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
   reduced.addEventListener("change", refresh);
   canvas.addEventListener("webglcontextlost", onLost);
 
-  // Prepare the shaders in the background so the page stays responsive, then drop the ball.
+  // Prepare the shaders in the background so the page stays responsive, then start moving.
   renderer
     .compileAsync(scene, camera)
     .then(() => {

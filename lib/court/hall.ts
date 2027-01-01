@@ -66,10 +66,15 @@ export function createPitch(): THREE.Group {
       ctx.fillStyle = i % 2 ? "#27592f" : "#1e4826";
       ctx.fillRect((3 + i * 4) * k, 2 * k, 4 * k + 1, 1152 - 4 * k);
     }
-    for (let i = 0; i < 90000; i++) {
-      ctx.fillStyle = i % 2 ? "rgba(150,210,110,.09)" : "rgba(0,15,0,.13)";
-      ctx.fillRect(Math.random() * 2048, Math.random() * 1152, 2, 3);
+    // One tile of specks, repeated: drawing them all one by one holds up the first visit.
+    const specks = Object.assign(document.createElement("canvas"), { width: 512, height: 512 });
+    const tile = specks.getContext("2d")!;
+    for (let i = 0; i < 10000; i++) {
+      tile.fillStyle = i % 2 ? "rgba(150,210,110,.09)" : "rgba(0,15,0,.13)";
+      tile.fillRect(Math.random() * 512, Math.random() * 512, 2, 3);
     }
+    ctx.fillStyle = ctx.createPattern(specks, "repeat")!;
+    ctx.fillRect(0, 0, 2048, 1152);
   });
   flat(new THREE.PlaneGeometry(46, 26), standard(0xffffff, 1, { map: turf, envMapIntensity: 0.15 }), 0, 0, 0);
   flat(new THREE.PlaneGeometry(52, 35), standard(0x161c17, 0.55), 0, -0.02, 0);

@@ -1,71 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Court, View } from "@/lib/court/scene";
-import { facility, features } from "@/lib/site";
 
 type Props = { view: View; onCourt: (court: Court | null) => void };
 
-/** The live 3D court. Falls back to a still image without WebGL or when the visitor is saving data. */
+/** If the 3D code can't be downloaded, the picture simply stays. */
+const LiveCourt = dynamic(() => import("./LiveCourt").catch(() => ({ default: () => <div className="court-canvas" /> })));
+
+/** A picture of the court that is there at once, with the live 3D court fading in over it. Without WebGL, or when the visitor is saving data, the picture stays. */
 export function CourtCanvas({ view, onCourt }: Props) {
-  const host = useRef<HTMLDivElement>(null);
-  const firstView = useRef(view);
-  const [state, setState] = useState<"loading" | "live" | "still">("loading");
+  const latestView = useRef(view);
+  /** The stop where the 3D took over. Its picture is kept, so later stops don't download theirs. */
+  const [liveFrom, setLiveFrom] = useState<View | null>(null);
+  const picture = liveFrom ?? view;
 
   useEffect(() => {
-    const el = host.current!;
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (connection?.saveData) {
-      setState("still");
-      return;
-    }
+    latestView.current = view;
+  }, [view]);
 
-    let cancelled = false;
-    let court: Court | undefined;
-    const canvas = document.createElement("canvas");
-    const fallBack = () => {
-      if (cancelled) return;
-      onCourt(null);
-      setState("still");
-    };
-
-    // The signs in the hall are drawn with the site font, so wait for it.
-    Promise.all([import("@/lib/court/scene"), document.fonts.ready])
-      .then(([{ createCourt }]) => {
-        if (cancelled) return;
-        el.append(canvas);
-        court = createCourt(canvas, {
-          view: firstView.current,
-          hours: facility.closes - facility.opens,
-          features: features.map((feature) => feature.id),
-          onReady: () => setState("live"),
-          onLost: fallBack,
-        });
-        onCourt(court);
-      })
-      .catch((error) => {
-        console.error("3D court could not start", error);
-        canvas.remove();
-        fallBack();
-      });
-
-    return () => {
-      cancelled = true;
-      onCourt(null);
-      court?.destroy();
-      canvas.remove();
-    };
-  }, [onCourt]);
+  const onState = useCallback((live: boolean) => setLiveFrom(live ? latestView.current : null), []);
 
   return (
-    <div className="court" data-state={state} aria-hidden="true">
-      <div ref={host} className="court-canvas" />
-      {state === "still" && (
-        <picture>
-          <source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcSet="/court-phone.jpg" />
-          <img src="/court.jpg" alt="" />
-        </picture>
-      )}
+    <div className="court" data-state={liveFrom ? "live" : "still"} aria-hidden="true">
+      <picture>
+        <source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcSet={`/court/${picture}-phone.webp`} />
+        <img src={`/court/${picture}.webp`} alt="" data-view={picture} fetchPriority="high" />
+      </picture>
+      <LiveCourt view={view} onCourt={onCourt} onState={onState} />
     </div>
   );
 }
