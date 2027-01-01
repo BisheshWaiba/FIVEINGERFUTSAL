@@ -38,11 +38,11 @@ test("days run on across a month end", () => {
   assert.deepEqual(upcomingDays(new Date(2027, 0, 29, 23)).slice(0, 7).map((d) => d.getDate()), [29, 30, 31, 1, 2, 3, 4]);
 });
 
-test("bookings reach one month ahead", () => {
+test("bookings reach one year ahead", () => {
   const last = (now: Date) => upcomingDays(now).at(-1)!.toDateString();
-  assert.equal(last(new Date(2027, 0, 2, 9)), new Date(2027, 1, 2).toDateString());
-  assert.equal(last(new Date(2027, 0, 31, 23, 59)), new Date(2027, 1, 28).toDateString());
-  assert.equal(last(new Date(2027, 11, 15)), new Date(2028, 0, 15).toDateString());
+  assert.equal(last(new Date(2027, 0, 2, 9)), new Date(2028, 0, 2).toDateString());
+  assert.equal(last(new Date(2028, 1, 29, 23, 59)), new Date(2029, 1, 28).toDateString());
+  assert.equal(last(new Date(2027, 11, 15)), new Date(2028, 11, 15).toDateString());
 });
 
 test("the row of days moves to the week with the chosen day", () => {

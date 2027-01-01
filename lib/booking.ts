@@ -5,7 +5,7 @@ import { facility, siteName } from "./site.ts";
 /** Days in the quick row. The calendar reaches the rest. */
 export const DAYS_SHOWN = 7;
 /** How many months ahead a day can be requested. */
-const MONTHS_AHEAD = 1;
+const MONTHS_AHEAD = 12;
 const MIN_LENGTH = 60;
 const STEP = 30;
 
@@ -27,7 +27,7 @@ export function formatMonths(from: Date, to: Date): string {
 export const daysInMonth = (month: Date): Date[] =>
   Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1));
 
-/** Every day that can be requested: today up to the same date next month, or that month's last day if it is shorter. */
+/** Every day that can be requested: today up to the same date `MONTHS_AHEAD` months on, or that month's last day if it is shorter. */
 export function upcomingDays(now: Date): Date[] {
   const monthEnd = new Date(now.getFullYear(), now.getMonth() + MONTHS_AHEAD + 1, 0);
   const last = new Date(monthEnd.getFullYear(), monthEnd.getMonth(), Math.min(now.getDate(), monthEnd.getDate()));
