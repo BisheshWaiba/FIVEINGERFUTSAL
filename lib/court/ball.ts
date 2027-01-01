@@ -119,3 +119,19 @@ export function dropHeight(t: number): number {
   }
   return peak > 0.004 ? 4 * peak * (left / length) * (1 - left / length) : 0;
 }
+
+const SHOT_FLIGHT = 0.62;
+/** How long to watch a shot before moving on. */
+export const SHOT_SECONDS = 1.4;
+
+/** Where a shot from six metres is, as an offset from where it was struck, and how long it has been in the net. */
+export function shotPath(time: number): { x: number; y: number; z: number; inNet: number } {
+  const k = Math.min(1, time / SHOT_FLIGHT);
+  const inNet = Math.max(0, time - SHOT_FLIGHT);
+  return {
+    x: 6.72 * k - Math.min(0.1, inNet * 0.2),
+    y: inNet ? Math.max(0, 0.93 - 3.5 * inNet * inNet) : Math.sin(k * 2.2) * 1.15,
+    z: 0.62 * k * k - Math.min(0.4, inNet * 0.5),
+    inNet,
+  };
+}

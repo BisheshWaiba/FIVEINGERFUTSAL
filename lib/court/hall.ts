@@ -140,41 +140,6 @@ export function createGrass(count: number): THREE.InstancedMesh {
   return grass;
 }
 
-/** `side` is 1 for the goal at the far end of the home view, -1 for the other. */
-export function createGoal(side: 1 | -1): THREE.Group {
-  const goal = new THREE.Group();
-  goal.position.x = 20 * side;
-  if (side < 0) goal.rotation.y = Math.PI;
-  const postMaterial = standard(0xf5f6f2, 0.3);
-  const post = (length: number, x: number, y: number, z: number, rx = 0, rz = 0) => {
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, length, 16), postMaterial);
-    mesh.position.set(x, y, z);
-    mesh.rotation.set(rx, 0, rz);
-    goal.add(mesh);
-  };
-  const quarter = Math.PI / 2;
-  post(3.09, 0, 2.04, 0, quarter);
-  post(3, 1, 0.03, 0, quarter);
-  for (const z of [-1.5, 1.5]) {
-    post(2.04, 0, 1.02, z);
-    post(1, 0.5, 0.03, z, 0, quarter);
-  }
-
-  const netMaterial = new THREE.LineBasicMaterial({ color: 0xe8efe2, transparent: true, opacity: 0.42 });
-  const net = (at: (u: number, v: number) => number[], across: number, up: number) => {
-    const points: number[] = [];
-    for (let i = 0; i <= across; i++) points.push(...at(i / across, 0), ...at(i / across, 1));
-    for (let j = 0; j <= up; j++) points.push(...at(0, j / up), ...at(1, j / up));
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
-    goal.add(new THREE.LineSegments(geometry, netMaterial));
-  };
-  net((u, v) => [1 - v * 0.35, v * 2, (u - 0.5) * 3], 26, 18);
-  net((u, v) => [u * 0.65, 2, (v - 0.5) * 3], 6, 26);
-  for (const z of [-1.5, 1.5]) net((u, v) => [u * (1 - v * 0.35), v * 2, z], 8, 18);
-  return goal;
-}
-
 /** Walls, perimeter boards, roof steel and floodlights. The roof is separate so it can be lifted off for views from above. */
 export function createHall(glow: THREE.Texture): { walls: THREE.Group; roof: THREE.Group } {
   const walls = new THREE.Group();

@@ -5,7 +5,7 @@ export const stops = [
   { name: "Home", href: "/" },
   { name: "About Us" },
   { name: "Facilities", href: "/facilities" },
-  { name: "Pricing" },
+  { name: "Pricing", href: "/pricing" },
   { name: "Book", href: "/book" },
   { name: "Gallery" },
   { name: "Why Us" },
@@ -35,6 +35,16 @@ export const features: { id: FeatureId; name: string; text: string }[] = [
 
 /** Set to true once the list above is right. Until then the page says it is a preview. */
 export const featuresConfirmed: boolean = false;
+
+/**
+ * Court packages. TODO: replace with the real ones. `price` is shown exactly as written, for example "Rs 1,500".
+ * While any price is empty the page says the packages are a preview.
+ */
+export const packages: { name: string; minutes: number; hours: string; text: string; price: string }[] = [
+  { name: "Off-peak", minutes: 60, hours: "daytime", text: "Weekday games before the rush.", price: "" },
+  { name: "Prime time", minutes: 60, hours: "evening", text: "The classic night match.", price: "" },
+  { name: "Double session", minutes: 120, hours: "any open time", text: "Training blocks and mini tournaments.", price: "" },
+];
 
 export const facility = {
   /** Opening and closing hour, 24-hour clock. TODO: replace with the real hours. */

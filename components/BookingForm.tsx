@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { covered, DAYS_AHEAD, finishTimes, formatDay, formatTime, hoursOf, requestMessage, upcomingDays, whatsappLink, type Hour } from "@/lib/booking";
-import { facility } from "@/lib/site";
+import { facility, packages } from "@/lib/site";
 import { useCourt } from "./SiteFrame";
 import { TimePicker } from "./TimePicker";
 
@@ -16,6 +16,8 @@ export function BookingForm() {
   const [dayIndex, setDayIndex] = useState(0);
   const [start, setStart] = useState<number | null>(null);
   const [finish, setFinish] = useState<number | null>(null);
+  /** How long a booking runs until the visitor says otherwise, in minutes. */
+  const [length, setLength] = useState(60);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [openPicker, setOpenPicker] = useState<"From" | "To" | null>(null);
@@ -25,6 +27,9 @@ export function BookingForm() {
   useEffect(() => {
     const today = new Date();
     const firstOpen = upcomingDays(today).findIndex((day) => hoursOf(day, today).some((hour) => hour.state === "open"));
+    // The pricing page passes on the length of the chosen package.
+    const wanted = Number(new URLSearchParams(location.search).get("minutes"));
+    if (packages.some(({ minutes }) => minutes === wanted)) setLength(wanted);
     setNow(today);
     setDayIndex(Math.max(0, firstOpen));
   }, []);
@@ -47,7 +52,6 @@ export function BookingForm() {
 
   const pickStart = (time: number) => {
     const times = finishTimes(hours, time);
-    const length = start !== null && finish !== null ? finish - start : 60;
     setStart(time);
     setFinish(times.includes(time + length) ? time + length : times[0]);
     clearMessage();
@@ -113,6 +117,7 @@ export function BookingForm() {
             onOpen={(open) => (open && start === null ? fail("From", "Choose your start time first.") : toggleTo(open))}
             onPick={(time) => {
               setFinish(time);
+              if (start !== null) setLength(time - start);
               clearMessage();
             }}
           />
@@ -133,7 +138,7 @@ export function BookingForm() {
           {day && start !== null && finish !== null ? `Request ${formatDay(day)}, ${formatTime(start)} to ${formatTime(finish)}` : "Request a court"}
         </button>
         <p className="form-message" role="status" data-active={message !== ""}>
-          {message || "We confirm the time and price when we reply."}
+          {message || (length > 60 && start === null ? `Pick your start and the finish is set ${length} minutes later.` : "We confirm the time and price when we reply.")}
         </p>
       </form>
       <CourtTimes hours={hours} start={start} finish={finish} />

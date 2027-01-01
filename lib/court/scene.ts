@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import type { FeatureId } from "../site";
-import { BALL_RADIUS, createBall, dropHeight } from "./ball";
+import { BALL_RADIUS, createBall, dropHeight, SHOT_SECONDS, shotPath } from "./ball";
 import { createBuilding, FEATURE_SPOTS } from "./building";
-import { LIME, createDust, createGlowTexture, createGoal, createGrass, createHall, createPitch, createReflections } from "./hall";
+import { createGoal } from "./goal";
+import { LIME, createDust, createGlowTexture, createGrass, createHall, createPitch, createReflections } from "./hall";
 import { ZoneGrid, type Zone } from "./zones";
 
-export type View = "home" | "facilities" | "book";
+export type View = "home" | "facilities" | "pricing" | "book";
 
 export type Court = {
   /** Flies the camera to another stop. */
@@ -14,6 +15,8 @@ export type Court = {
   focusOn: (feature: FeatureId | null) => void;
   /** HTML tags to keep over the features while the whole hall is in view. */
   setTags: (tags: Map<FeatureId, HTMLElement>) => void;
+  /** At the pricing stop, shoots at the goal. Returns how long to watch in milliseconds, or 0 if there is nothing to see. */
+  shoot: () => number;
   setZones: (zones: Zone[]) => void;
   /** HTML labels to keep over the booking zones, one per hour. Pass an empty list to let go of them. */
   setLabels: (labels: HTMLElement[]) => void;
@@ -41,9 +44,15 @@ const hang = (...places: [x: number, z: number][]) => places.map(([x, z]) => new
 const LIGHTS: Record<View, THREE.Vector3[]> = {
   home: hang([0, 0], [13, -5], [13, 5]),
   facilities: hang([-13, -3], [0, 5], [11, 0]),
+  pricing: hang([0, 0], [13, -5], [13, 5]),
   book: hang([0, 0], [13, 0], [-13, 0]),
 };
 
+/** Where the ball lies at each stop: on the centre spot, or six metres out for the shot. */
+const CENTRE = new THREE.Vector3(0, 0, 0);
+const SIX_METRES = new THREE.Vector3(14, 0, 0);
+
+/** The ball's accent light is placed relative to the ball. */
 const ACCENT = {
   ball: { position: new THREE.Vector3(0.5, 0.35, 0.4), color: new THREE.Color(LIME), intensity: 0.9, reach: 3, decay: 2 },
   doors: { position: new THREE.Vector3(-20.5, 5, -1), color: new THREE.Color(0xf2ffe2), intensity: 90, reach: 16, decay: 1.6 },
@@ -58,6 +67,10 @@ const SHOTS: Record<View, { wide: Shot; phone: Shot }> = {
     wide: shot([20.5, 6.6, -2.5], [-9, 1.6, -2.5], 52, 0, 0, 0.25, LIGHTS.facilities),
     phone: shot([20.5, 6.6, -2.5], [-9, 1.6, 0.4], 74, 0, 0.26, 0.25, LIGHTS.facilities),
   },
+  pricing: {
+    wide: shot([11.7, 0.5, -0.5], [20, 0.95, -0.1], 38, 0, 0, 0.06, LIGHTS.pricing),
+    phone: shot([10.9, 0.5, -0.5], [20, 0.95, -0.1], 58, 0, 0.295, 0.06, LIGHTS.pricing),
+  },
   book: {
     wide: shot([0, 54, 27], [0, 0, 0.8], 40, 0, 0, 0.3, LIGHTS.book),
     phone: shot([0, 124, 61], [0, 0, 0.8], 40, 0, 0.29, 0.3, LIGHTS.book),
@@ -70,6 +83,8 @@ const EDGE = 16;
 const HALL_REACH = 0.42;
 /** How wide the court and its goals look from the booking camera, in screen heights. */
 const COURT_SPAN = 1.1;
+/** From the ball to the light that casts its shadow. */
+const KEY_OFFSET = new THREE.Vector3(-0.6, 4, -2.2);
 const PHONE_ASPECT = 390 / 844;
 
 /** Keep in step with the phone layout in globals.css. */
@@ -105,26 +120,25 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     new THREE.MeshBasicMaterial({ map: glow, color: 0x000000, transparent: true, depthWrite: false }),
   );
   contactShadow.rotation.x = -Math.PI / 2;
-  contactShadow.position.y = 0.012;
   const dust = createDust(glow);
   const smallScreen = Math.min(innerWidth, innerHeight) < 600;
   const grass = createGrass(smallScreen ? 30000 : 52000);
   const { walls, roof } = createHall(glow);
   const building = createBuilding(features);
+  const farGoal = createGoal(1);
   const zones = new ZoneGrid(hours);
-  scene.add(createPitch(), grass, createGoal(1), createGoal(-1), walls, roof, building, dust, ball, contactShadow, zones.group);
+  scene.add(createPitch(), grass, farGoal.group, createGoal(-1).group, walls, roof, building, dust, ball, contactShadow, zones.group);
 
   scene.add(new THREE.HemisphereLight(0xdfeedd, 0x14301a, 0.55));
   const spots = LIGHTS.home.map(() => new THREE.SpotLight(0xf2ffe2, 260, 32, 0.95, 0.7, 2));
   for (const spot of spots) scene.add(spot, spot.target);
   const key = new THREE.DirectionalLight(0xfbffe9, 1.5);
-  key.position.set(-0.6, 4, -2.2);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.bias = -0.0004;
   key.shadow.radius = 5;
   Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.1, far: 12 });
-  scene.add(key);
+  scene.add(key, key.target);
   // One accent light does two jobs: a second one would slow every page down.
   const accent = new THREE.PointLight();
   scene.add(accent);
@@ -144,6 +158,11 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
   let labels: HTMLElement[] = [];
   let tags = new Map<FeatureId, HTMLElement>();
   let view = firstView;
+  let ballHome = firstView === "pricing" ? SIX_METRES : CENTRE;
+  /** Set when the ball has to be put down somewhere new; it happens mid-flight, out of sight. */
+  let moveBall = false;
+  /** Seconds since the last shot was struck, or null while the ball is at rest. */
+  let shotTime: number | null = null;
   let focus: FeatureId | null = null;
 
   /** Where the camera should rest at the current stop and screen shape. */
@@ -153,6 +172,7 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     const room = Math.max(200, width - FORM_WIDTH - EDGE);
     const back = phone.matches ? clamp((PHONE_ASPECT * height) / width, 0.45, 1.3) : Math.max(1, (COURT_SPAN * height) / room);
     const shiftX = phone.matches ? 0 : 0.5 - (FORM_WIDTH + room / 2) / width;
+    if (view === "pricing") return { ...base, shiftX };
     if (view === "facilities") {
       if (!focus) {
         if (phone.matches) return base;
@@ -216,16 +236,35 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
       spot.target.position.copy(spot.position).setY(0);
     });
 
-    accent.position.lerpVectors(ACCENT.ball.position, ACCENT.doors.position, current.atDoors);
+    if (moveBall && progress > 0.5) {
+      moveBall = false;
+      ballHome = view === "pricing" ? SIX_METRES : CENTRE;
+      shotTime = null;
+      farGoal.ripple(Infinity);
+    }
+    // The close-up grass, shadow light and accent light go wherever the ball is put down.
+    grass.position.copy(ballHome);
+    key.target.position.copy(ballHome);
+    key.position.copy(ballHome).add(KEY_OFFSET);
+    accent.position.copy(ballHome).add(ACCENT.ball.position).lerp(ACCENT.doors.position, current.atDoors);
     accent.color.lerpColors(ACCENT.ball.color, ACCENT.doors.color, current.atDoors);
     accent.intensity = lerp(ACCENT.ball.intensity, ACCENT.doors.intensity, current.atDoors);
     accent.distance = lerp(ACCENT.ball.reach, ACCENT.doors.reach, current.atDoors);
     accent.decay = lerp(ACCENT.ball.decay, ACCENT.doors.decay, current.atDoors);
 
     const lift = still ? 0 : dropHeight(elapsed - 0.25);
+    ball.position.copy(ballHome);
     ball.position.y = BALL_RADIUS + lift;
+    if (shotTime !== null) {
+      shotTime += dt;
+      const { x, y, z, inNet } = shotPath(shotTime);
+      ball.position.add(new THREE.Vector3(x, y, z));
+      if (inNet) farGoal.ripple(inNet);
+      else ball.rotation.z -= dt * 22;
+    }
+    contactShadow.position.set(ball.position.x, 0.012, ball.position.z);
     if (!still) ball.rotation.y += dt * (0.22 + 2.2 * Math.max(0, 1 - elapsed / INTRO_SECONDS));
-    contactShadow.material.opacity = Math.max(0, 0.85 - lift * 1.6);
+    contactShadow.material.opacity = Math.max(0, 0.85 - (ball.position.y - BALL_RADIUS) * 1.6);
     contactShadow.visible = !overRoof;
     dust.rotation.y = elapsed * 0.004;
 
@@ -330,6 +369,7 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     goTo(next) {
       if (next === view) return;
       view = next;
+      moveBall = true;
       fly();
     },
     focusOn(next) {
@@ -340,6 +380,11 @@ export function createCourt(canvas: HTMLCanvasElement, { view: firstView, hours,
     setTags(next) {
       tags = next;
       refresh();
+    },
+    shoot() {
+      if (view !== "pricing" || !running || reduced.matches || moveBall || shotTime !== null) return 0;
+      shotTime = 0;
+      return SHOT_SECONDS * 1000;
     },
     setZones(next) {
       zones.set(next);
