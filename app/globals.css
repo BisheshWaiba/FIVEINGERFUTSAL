@@ -307,7 +307,7 @@ a { color: inherit; text-decoration: none; }
   .screen[data-view="contact"] .shade { background: linear-gradient(180deg, rgb(10 14 11 / 0.78) 0, transparent 130px), linear-gradient(0deg, rgb(10 14 11 / 0.97) max(600px, 64%), transparent max(760px, 80%)); }
   .contact { width: auto; gap: 12px; }
   .contact .headline { font-size: min(8vw, 52px); }
-  .map { height: clamp(120px, 24vw, 220px); }
+  .map { height: 200px; }
   .minimap { display: none; }
   .notice { top: 96px; bottom: auto; }
 }

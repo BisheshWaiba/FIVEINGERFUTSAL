@@ -8,11 +8,10 @@ export const metadata: Metadata = {
   description: "Find Five Finger Futsal: address, map, opening hours and phone number, or book your court on WhatsApp.",
 };
 
-const { address, phone, mapEmbed } = contact;
+const { address, phone, mapEmbed, directions } = contact;
 const social = contact.social.filter(({ url }) => url);
 const call = phone && `tel:${phone.replace(/[^\d+]/g, "")}`;
 const chat = facility.whatsapp && whatsappLink(facility.whatsapp, `Hi ${siteName}, I'd like to book the court.`);
-const directions = address && `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
 
 export default function ContactPage() {
   const unknown = <dd className="unknown">To be confirmed</dd>;
@@ -51,7 +50,7 @@ export default function ContactPage() {
       <div className="contact-actions rise rise-3">
         <OutsideLink href={chat} missing="Our WhatsApp number is coming soon." className="button">Book on WhatsApp</OutsideLink>
         <OutsideLink href={call} missing="Our phone number is coming soon." className="button button-outline">Call us</OutsideLink>
-        <OutsideLink href={directions} missing="Our address is coming soon." className="button button-outline">Directions</OutsideLink>
+        <OutsideLink href={directions} missing="Our map link is coming soon." className="button button-outline">Directions</OutsideLink>
       </div>
       {!(address && phone && mapEmbed && facility.whatsapp && social.length) && <p className="small rise rise-3">Preview details, still to be confirmed.</p>}
     </main>
